@@ -965,7 +965,7 @@ const settings = {
     winkEnabled: true,
     handEnabled: true,
     closedTime: 3,      // 秒
-    sensitivity: 0.35,  // 開眼時EARの何割を下回ったら「閉じている」か
+    sensitivity: 0.5,   // 開眼時EARの何割を下回ったら「閉じている」か
     yawnOpen: 0.5,      // 口の開き具合（縦÷横）のしきい値
     yawnTime: 1.5,      // 秒
     awayTime: 10,       // 秒
@@ -997,7 +997,7 @@ const RANGES = {
 };
 
 // 設定の形を変えたら数字を上げる（古い保存値を直すため）
-const SETTINGS_VERSION = 4;
+const SETTINGS_VERSION = 5;
 
 function loadSettings() {
 
@@ -1005,7 +1005,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem("sleepySettings"));
         if (saved) {
 
-            // 目の判定を35%に変えた版より前の設定は、目の感度だけ新しい値にする
+            // 目の判定を50%に変えた版より前の設定は、目の感度だけ新しい値にする
             if (saved.settingsVersion !== SETTINGS_VERSION) {
                 delete saved.sensitivity;
                 saved.settingsVersion = SETTINGS_VERSION;
@@ -1265,7 +1265,7 @@ const RESEARCH_FIXED = {
     yawnEnabled: true,
     awayEnabled: true,
     closedTime: 3,
-    sensitivity: 0.35,
+    sensitivity: 0.5,
     yawnOpen: 0.5,
     yawnTime: 1.5,
     awayTime: 10,
