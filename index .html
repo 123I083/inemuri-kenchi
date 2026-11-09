@@ -349,6 +349,55 @@ video {
     font-size: 14px;
 }
 
+/* ---------- 小窓モード ---------- */
+
+body.pip {
+    padding: 8px;
+    margin: 0;
+}
+
+/* 映像は検知に使うので残すが、集中のじゃまにならないよう見えなくする */
+body.pip video {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 2px;
+    height: 2px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+body.pip #status {
+    font-size: 16px;
+    margin: 4px 0;
+}
+
+body.pip .info {
+    font-size: 13px;
+    margin: 2px 0;
+}
+
+body.pip #warning {
+    font-size: 17px;
+    min-height: 0;
+    margin: 4px 0;
+}
+
+body.pip #eventText {
+    font-size: 15px;
+    min-height: 0;
+    margin: 2px 0;
+}
+
+body.pip .meter-box {
+    margin: 6px 0 0;
+    padding: 8px 10px;
+}
+
+body.pip #meterDetail {
+    display: none;
+}
+
 /* ---------- 研究モード（同意・アンケート） ---------- */
 
 .modal {
@@ -626,6 +675,7 @@ video {
 <div class="buttons">
     <button id="startButton" onclick="toggleDetection()">検知開始</button>
     <button id="calibrateButton" class="secondary" onclick="startCalibration()" disabled>再キャリブレーション</button>
+    <button id="pipButton" class="secondary" onclick="togglePip()" disabled>小窓で表示</button>
 </div>
 
 <div id="report" class="panel" hidden>
@@ -705,6 +755,7 @@ video {
 
 <div class="panel">
     <h2>設定</h2>
+    <p id="researchLockNote" class="hint" hidden>🔬 研究モード中は、みんなの結果を比べられるように判定の設定を固定しています（音量だけ変えられます）。</p>
 
     <h3>モードをかんたん切り替え</h3>
     <div class="mode-links">
@@ -748,7 +799,7 @@ video {
         目の感度：<span id="sensitivityValue"></span>
         （高いほど「閉じている」と判定されやすい）
     </label>
-    <input type="range" id="sensitivityInput" min="0.5" max="0.9" step="0.05">
+    <input type="range" id="sensitivityInput" min="0.2" max="0.9" step="0.05">
 
     <label for="photoCountInput">
         写真を撮る回数：居眠り<span id="photoCountValue"></span>回ごと
@@ -792,8 +843,9 @@ video {
     ・眠気メーターは、直近1分間の「目を閉じていた時間の割合」「ゆっくりしたまばたき」と、直近5分間の「あくび」から眠気を0〜100で表します。60を超えると休憩をすすめます。<br>
     ・顔が映らない状態が続くと「離席」として記録します。目を閉じたまま顔が見えなくなった場合は、離席ではなく居眠りとして扱います。<br>
     ・写真の機能がオンのときは、居眠りが3回（設定で変更可）になるたびに、寝顔をスタンプつきの「居眠り証明写真」にします。<br>
-    ・起こしミッションがオンのときは、居眠り警告が鳴ったあと「手を挙げる」「まばたき3回」「口を大きく開ける」のどれかをクリアするまで音が止まりません。<br>
+    ・起こしミッションがオンのときは、居眠り警告が鳴ったあと「手を挙げる」「口を大きく開ける」のどちらかをクリアするまで音が止まりません。<br>
     ・「検知停止」を押すと、今回のレポートと眠気の推移グラフが表示されます。<br>
+    ・PCのEdge・Chromeでは「小窓で表示」を押すと、検知の画面が常に手前に出る小さな窓になり、ほかのタブやアプリを使いながら測定を続けられます。<br>
     ・URLの後ろに設定を付けると、その設定で開けます（例：?mode=class、?vol=0、?mission=0）。<br>
     ・片目だけを1秒つぶる（ウインク）と挙手、もう一度ウインクすると手を下ろします。<br>
     ・頭より高く手を挙げて1秒キープしても挙手できます。手を下ろして1秒たつと解除されます。<br>
@@ -828,7 +880,10 @@ const HAND_MODEL =
 // 画面要素
 // ============================
 
-const $ = id => document.getElementById(id);
+// 小窓モード中は、小窓に移した要素も探せるようにする
+let pipWindow = null;
+const $ = id => document.getElementById(id) ||
+    (pipWindow ? pipWindow.document.getElementById(id) : null);
 
 const video = $("video");
 const button = $("startButton");
@@ -890,7 +945,6 @@ const SERIES_STEP = 5000;        // グラフ用に眠気を記録する間隔�
 // 起こしミッション
 const MISSIONS = {
     hand:  "✋ 手を頭より高く挙げて1秒キープ！",
-    blink: "👁️ まばたきを3回しよう！",
     mouth: "😮 口を大きく「あー」と開けて1秒キープ！"
 };
 const MISSION_HOLD = 1000;       // 手・口のミッションで必要なキープ時間（ms）
@@ -911,7 +965,7 @@ const settings = {
     winkEnabled: true,
     handEnabled: true,
     closedTime: 3,      // 秒
-    sensitivity: 0.7,   // 開眼時EARの何割を下回ったら「閉じている」か
+    sensitivity: 0.35,  // 開眼時EARの何割を下回ったら「閉じている」か
     yawnOpen: 0.5,      // 口の開き具合（縦÷横）のしきい値
     yawnTime: 1.5,      // 秒
     awayTime: 10,       // 秒
@@ -942,11 +996,22 @@ const RANGES = {
     volumeInput: ["volume", v => v]
 };
 
+// 設定の形を変えたら数字を上げる（古い保存値を直すため）
+const SETTINGS_VERSION = 4;
+
 function loadSettings() {
 
     try {
         const saved = JSON.parse(localStorage.getItem("sleepySettings"));
         if (saved) {
+
+            // 目の判定を35%に変えた版より前の設定は、目の感度だけ新しい値にする
+            if (saved.settingsVersion !== SETTINGS_VERSION) {
+                delete saved.sensitivity;
+                saved.settingsVersion = SETTINGS_VERSION;
+                localStorage.setItem("sleepySettings", JSON.stringify(saved));
+            }
+
             Object.assign(settings, saved);
         }
     } catch (e) {
@@ -955,6 +1020,11 @@ function loadSettings() {
 
     // URLで指定された設定を上書き（外付けのパラメーター）
     applyUrlParams();
+
+    // 研究モードでは判定の設定を固定する
+    if (research.enabled) {
+        Object.assign(settings, RESEARCH_FIXED);
+    }
 
     for (const id in CHECKS) {
         $(id).checked = settings[CHECKS[id]];
@@ -965,6 +1035,10 @@ function loadSettings() {
     }
 
     updateSettingLabels();
+
+    if (research.enabled) {
+        lockSettingsForResearch();
+    }
 
 }
 
@@ -1018,6 +1092,8 @@ const URL_NUMBERS = {
 let urlMode = null;
 let autoStopMinutes = 0;     // 0 なら自動終了しない
 let autoStopTimer = null;
+let autoStopEnd = 0;
+let frameWin = null;         // 検出ループを回しているウィンドウ
 
 
 // ============================
@@ -1165,10 +1241,56 @@ async function copySettingsUrl() {
 function saveSettings() {
 
     try {
-        localStorage.setItem("sleepySettings", JSON.stringify(settings));
+
+        if (research.enabled) {
+            // 研究モードの固定値で、ふだんの設定を上書きしない（音量だけ保存）
+            const saved = JSON.parse(localStorage.getItem("sleepySettings")) || {};
+            saved.volume = settings.volume;
+            saved.settingsVersion = SETTINGS_VERSION;
+            localStorage.setItem("sleepySettings", JSON.stringify(saved));
+            return;
+        }
+
+        localStorage.setItem("sleepySettings", JSON.stringify({ ...settings, settingsVersion: SETTINGS_VERSION }));
+
     } catch (e) {
         // 無視
     }
+
+}
+
+// 研究モードで固定する設定（全員同じ基準で判定するため）
+const RESEARCH_FIXED = {
+    drowsyEnabled: true,
+    yawnEnabled: true,
+    awayEnabled: true,
+    closedTime: 3,
+    sensitivity: 0.35,
+    yawnOpen: 0.5,
+    yawnTime: 1.5,
+    awayTime: 10,
+    cooldown: 15
+};
+
+// 音量以外の設定を変えられないようにする
+function lockSettingsForResearch() {
+
+    for (const id in CHECKS) {
+        $(id).disabled = true;
+    }
+
+    for (const id in RANGES) {
+        if (id !== "volumeInput") {
+            $(id).disabled = true;
+        }
+    }
+
+    document.querySelectorAll(".mode-links a").forEach(a => {
+        a.style.pointerEvents = "none";
+        a.style.opacity = "0.5";
+    });
+
+    $("researchLockNote").hidden = false;
 
 }
 
@@ -1416,7 +1538,14 @@ function pushHistory(key, value) {
 function toggleDetection() {
 
     if (detecting) {
-        stopDetection();
+
+        // 研究モードで決めた時間の前にやめようとしたら確認する
+        if (session && session.research && autoStopMinutes && Date.now() < autoStopEnd) {
+            openEarlyStopConfirm();
+        } else {
+            stopDetection();
+        }
+
     } else if (research.enabled) {
         // 研究モードでは同意とアンケートのあとに開始
         openResearchStart();
@@ -1558,6 +1687,7 @@ async function startDetection() {
         button.textContent = "検知停止";
         button.disabled = false;
         calibrateButton.disabled = false;
+        $("pipButton").disabled = false;
 
         await requestWakeLock();
 
@@ -1620,6 +1750,12 @@ function stopDetection() {
 
     button.textContent = "検知開始";
     calibrateButton.disabled = true;
+    $("pipButton").disabled = true;
+
+    // 小窓を閉じて元の画面に戻す（終了後アンケートは元の画面に出る）
+    if (pipWindow) {
+        pipWindow.close();
+    }
     statusEl.textContent = "検知開始を押してください";
     earText.textContent = "目：---";
     mouthText.textContent = "口：---";
@@ -1698,6 +1834,9 @@ document.addEventListener("visibilitychange", () => {
 
     if (!detecting) return;
 
+    // 小窓で測定中なら、元のタブが隠れても続ける
+    if (pipWindow) return;
+
     // 非表示中は検知できないので、どちらの場合も途中経過をリセット
     resetState();
 
@@ -1728,7 +1867,8 @@ function detectFrame() {
     if (!detecting) return;
 
     // 新しいフレームが来たときだけ処理する
-    if (!document.hidden &&
+    // 小窓が開いていれば、元のタブが見えていなくても続ける
+    if ((!document.hidden || pipWindow) &&
         video.readyState >= 2 &&
         video.currentTime !== lastVideoTime) {
 
@@ -1752,9 +1892,14 @@ function detectFrame() {
             console.error(error);
         }
 
+        // 裏ではタイマーが遅れることがあるので、ここでも終了時間を確認する
+        checkAutoStop();
+
     }
 
-    requestAnimationFrame(detectFrame);
+    // 小窓が開いているときは小窓の描画に合わせて回す（元のタブが隠れていても止まらない）
+    frameWin = pipWindow || window;
+    frameWin.requestAnimationFrame(detectFrame);
 
 }
 
@@ -2217,6 +2362,7 @@ function updateAlertView() {
             ? missionMessage()
             : ALERTS[[...activeAlerts][0]].message;
         document.body.classList.add("alert");
+        if (pipWindow) pipWindow.document.body.classList.add("alert");
 
         // 状態が戻るまで1秒ごとに鳴らし続ける
         if (!beepTimer) {
@@ -2228,6 +2374,7 @@ function updateAlertView() {
 
         warning.textContent = "";
         document.body.classList.remove("alert");
+        if (pipWindow) pipWindow.document.body.classList.remove("alert");
 
         if (beepTimer) {
             clearInterval(beepTimer);
@@ -3186,6 +3333,107 @@ function startSession() {
 }
 
 // ============================
+// 小窓モード（Document Picture-in-Picture）
+// 検知の画面を、常に手前に表示される小さな窓に出す
+// ============================
+
+let pipPlaceholders = [];
+
+if (!("documentPictureInPicture" in window)) {
+    // 対応していないブラウザ（スマホ・Safari・Firefoxなど）ではボタンを出さない
+    document.getElementById("pipButton").hidden = true;
+}
+
+async function togglePip() {
+
+    if (pipWindow) {
+        pipWindow.close();
+        return;
+    }
+
+    if (!("documentPictureInPicture" in window)) {
+        showMessage("このブラウザは小窓モードに対応していません（PCのEdge・Chromeで使えます）");
+        return;
+    }
+
+    try {
+
+        const pw = await documentPictureInPicture.requestWindow({ width: 320, height: 230 });
+
+        // 見た目（CSS）を小窓にもコピー
+        document.querySelectorAll("style").forEach(st => {
+            pw.document.head.appendChild(st.cloneNode(true));
+        });
+
+        pw.document.title = "居眠り検知（小窓）";
+        pw.document.body.classList.add("pip");
+
+        if (document.body.classList.contains("alert")) {
+            pw.document.body.classList.add("alert");
+        }
+
+        // 状態・残り時間・警告・眠気メーターを小窓へ移す
+        // （カメラ映像も移すが、CSSで見えなくしている）
+        const els = [
+            video, statusEl, $("timeLeft"), warning, eventText,
+            document.querySelector(".meter-box")
+        ];
+
+        pipPlaceholders = els.map(el => {
+            const mark = document.createComment("pip");
+            el.parentNode.insertBefore(mark, el);
+            pw.document.body.appendChild(el);
+            return [mark, el];
+        });
+
+        pipWindow = pw;
+
+        video.play().catch(() => {});
+
+        $("pipButton").textContent = "小窓を閉じる";
+
+        pw.addEventListener("pagehide", onPipClose, { once: true });
+
+        addLog("🪟 小窓モードにしました");
+
+    } catch (e) {
+
+        console.warn(e);
+        showMessage("小窓を開けませんでした");
+
+    }
+
+}
+
+// 小窓が閉じられたら、移した要素を元の場所に戻す
+function onPipClose() {
+
+    for (const [mark, el] of pipPlaceholders) {
+        mark.parentNode.insertBefore(el, mark);
+        mark.remove();
+    }
+
+    pipPlaceholders = [];
+    pipWindow = null;
+
+    document.body.classList.toggle("alert", activeAlerts.size > 0);
+
+    video.play().catch(() => {});
+
+    document.getElementById("pipButton").textContent = "小窓で表示";
+
+    addLog("🪟 小窓を閉じました");
+
+    // 小窓で回していた検出ループを元のタブで回し直す
+    if (detecting && frameWin !== window) {
+        frameWin = window;
+        requestAnimationFrame(detectFrame);
+    }
+
+}
+
+
+// ============================
 // 決めた時間で自動終了
 // ============================
 
@@ -3197,6 +3445,7 @@ function startAutoStop() {
     if (!autoStopMinutes) return;
 
     const end = Date.now() + autoStopMinutes * 60000;
+    autoStopEnd = end;
 
     const tick = () => {
 
@@ -3222,8 +3471,25 @@ function startAutoStop() {
 
     };
 
+    autoStopTick = tick;
     tick();
     autoStopTimer = setInterval(tick, 1000);
+
+}
+
+let autoStopTick = null;
+let autoStopCheckedAt = 0;
+
+// 検出ループから呼ぶ（0.5秒に1回だけ確認）
+function checkAutoStop() {
+
+    if (!autoStopMinutes || !autoStopTick) return;
+
+    const now = Date.now();
+    if (now - autoStopCheckedAt < 500) return;
+
+    autoStopCheckedAt = now;
+    autoStopTick();
 
 }
 
@@ -3522,6 +3788,38 @@ function submitPreSurvey() {
 
     closeModal();
     startDetection();
+
+}
+
+// 決めた時間より前に「検知停止」を押したときの確認
+function openEarlyStopConfirm() {
+
+    const remainMin = Math.ceil((autoStopEnd - Date.now()) / 60000);
+
+    openModal(
+        '<h2>⚠️ まだ終わっていません</h2>' +
+        '<p>あと<b>約' + remainMin + '分</b>で自動で終わります。</p>' +
+        '<p>今やめると、<b>今回の記録は送信されません</b>。本当にやめますか？</p>' +
+        '<div class="modal-buttons">' +
+        '<button onclick="closeModal()">続ける</button>' +
+        '<button class="secondary" onclick="stopEarly()">やめる（送信しない）</button>' +
+        '</div>'
+    );
+
+}
+
+function stopEarly() {
+
+    closeModal();
+
+    // 研究用の記録を作らずに終了する
+    if (session) session.research = null;
+
+    addLog("⏹ 途中でやめたため、研究用データは送信しませんでした");
+
+    stopDetection();
+
+    $("researchStatus").textContent = "⏹ 途中で終了したため、今回の記録は送信していません。";
 
 }
 
