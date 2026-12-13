@@ -1241,7 +1241,7 @@ let frameWin = null;         // 検出ループを回しているウィンドウ
 // 使い方：URLの後ろに ?research=1 を付ける
 // ============================
 
-const APP_VERSION = "2026-12-13l";
+const APP_VERSION = "2026-12-13m";
 
 // Google Apps Script の「ウェブアプリのURL」をここに貼る
 // （URLの ?collect=... でも指定できる）
@@ -3975,6 +3975,24 @@ function onPipClose() {
     document.getElementById("pipButton").textContent = "小窓で表示";
 
     addLog("🪟 小窓を閉じました");
+
+    // 研究モードで測定中に小窓が閉じられたら、音声ですぐ知らせる（別のタブを見ていても聞こえる）
+    if (research.enabled && detecting && !calibrating) {
+        if (session) {
+            session.events.push({ t: Date.now() - session.start, type: "pipClosed" });
+        }
+        chime(880, 660);
+        say("小窓が閉じられました。測定のタブに戻って、小窓を開き直してください");
+
+        // 元のタブを見ているときは、すぐに開き直すボタンを出す
+        if (document.visibilityState === "visible") {
+            openModal(
+                '<h2>小窓が閉じられました</h2>' +
+                '<p>測定はまだ続いています。下のボタンを押して小窓を開き直してから、講義動画のタブに戻ってください。</p>' +
+                '<div class="modal-buttons"><button onclick="closeModal(); togglePip();">小窓を開く</button></div>'
+            );
+        }
+    }
 
     // 小窓で回していた検出ループを元のタブで回し直す
     if (detecting && frameWin !== window) {
