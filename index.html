@@ -760,7 +760,6 @@ body.pip #meterDetail {
         <div class="chart-legend">
             <span><i class="swatch-line"></i>PERCLOS（直近1分）</span>
             <span><i class="swatch-dot" style="background:#dc2626"></i>😴 居眠り</span>
-            <span><i class="swatch-dot" style="background:#d97706"></i>🥱 あくび</span>
             <span><i class="swatch-dot" style="background:#64748b"></i>🚶 離席</span>
         </div>
         <div id="reportChart"></div>
@@ -795,7 +794,7 @@ body.pip #meterDetail {
 
 <div class="counts">
     <div class="count"><div class="label">😴 居眠り</div><div class="num" id="countDrowsy">0</div></div>
-    <div class="count"><div class="label">🥱 あくび</div><div class="num" id="countYawn">0</div></div>
+    <div class="count" hidden><div class="label">🥱 あくび</div><div class="num" id="countYawn">0</div></div>
     <div class="count"><div class="label">🚶 離席</div><div class="num" id="countAway">0</div></div>
 </div>
 
@@ -843,7 +842,7 @@ body.pip #meterDetail {
     <label class="check">
         <input type="checkbox" id="drowsyInput"> 😴 居眠り（目を閉じ続ける）
     </label>
-    <label class="check">
+    <label class="check" hidden>
         <input type="checkbox" id="yawnInput"> 🥱 あくび（口を大きく開け続ける）
     </label>
     <label class="check">
@@ -856,10 +855,10 @@ body.pip #meterDetail {
         <input type="checkbox" id="missionInput"> 🔔 起こしミッション（居眠り警告のあと、ミッションをクリアするまで音が止まらない）
     </label>
     <label class="check">
-        <input type="checkbox" id="winkInput"> 😉 ウインク（1秒キープ）で挙手
+        <input type="checkbox" id="winkInput"> 😉 ウインク（1秒キープ）で挙手（通常はオフ）
     </label>
     <label class="check">
-        <input type="checkbox" id="handInput"> ✋ 手を挙げて（1秒キープ）挙手
+        <input type="checkbox" id="handInput"> ✋ 手を挙げて（1秒キープ）挙手（通常はオフ）
     </label>
 
     <h3>居眠り</h3>
@@ -879,16 +878,16 @@ body.pip #meterDetail {
     </label>
     <input type="range" id="photoCountInput" min="1" max="10" step="1">
 
-    <h3>あくび</h3>
+    <h3>起こしミッション（口開け）</h3>
     <label for="yawnOpenInput">
         大きく開けていると判定する口の開き：最大の<span id="yawnOpenValue"></span>以上（小さいほど敏感）
     </label>
     <input type="range" id="yawnOpenInput" min="0.2" max="0.9" step="0.05">
 
-    <label for="yawnTimeInput">
+    <label for="yawnTimeInput" hidden>
         あくびと判定するまでの時間：<span id="yawnTimeValue"></span>秒
     </label>
-    <input type="range" id="yawnTimeInput" min="0.5" max="4" step="0.5">
+    <input type="range" id="yawnTimeInput" min="0.5" max="4" step="0.5" hidden>
 
     <h3>離席</h3>
     <label for="awayTimeInput">
@@ -912,7 +911,6 @@ body.pip #meterDetail {
 <div class="notice">
     【使い方】<br>
     ・開始直後に約20秒のキャリブレーションがあります。音声の案内に合わせて、目を開ける・閉じる・もう一度閉じる（確認）・口を開けるを行ってください。うまく測れなかった段階はやり直します。測定時間はキャリブレーションが終わってから数えます。<br>
-    ・口を大きく開けた状態が続くと「あくび」として数えます（話しているときの短い口の開きでは数えません）。<br>
     ・PERCLOSは、直近1分間のうち目を70%以上閉じていた時間の割合です（FHWA 1998のP70）。70%は、キャリブレーションで測ったその人の「開けたとき」と「閉じたとき」の間で判定します。<br>
     ・長い瞬目は、測定開始から1分間の平均まばたき時間を基準にし、それより10%以上長いまばたきを数えます。<br>
     ・顔が映らない状態が続くと「離席」として記録します。目を閉じたまま顔が見えなくなった場合は、離席ではなく居眠りとして扱います。<br>
@@ -1032,13 +1030,13 @@ const MISSION_BLINKS = 3;        // まばたきミッションで必要な回�
 
 const settings = {
     drowsyEnabled: true,
-    yawnEnabled: true,
+    yawnEnabled: false,   // あくびは生理現象なので検知しない（YAWN_DETECTION）
     awayEnabled: true,
     missionEnabled: true,
     photoEnabled: true,
     photoCount: 3,      // 居眠り何回ごとに写真を撮るか
-    winkEnabled: true,
-    handEnabled: true,
+    winkEnabled: false,   // 挙手は通常オフ（設定でオンにできる）
+    handEnabled: false,
     closedTime: 2,      // 秒（閉眼が2秒以上で居眠り：富山県立大学 内藤ら 2013）
     sensitivity: 0.3,   // 開き具合（閉眼0〜開眼1）がこれ以下なら「閉じている」（PERCLOSのP70＝70%閉眼＝開き30%以下）
     yawnOpen: 0.5,      // その人の最大の口の開きの何割以上を「大きく開けている」とするか
@@ -1072,7 +1070,7 @@ const RANGES = {
 };
 
 // 設定の形を変えたら数字を上げる（古い保存値を直すため）
-const SETTINGS_VERSION = 7;
+const SETTINGS_VERSION = 8;
 
 function loadSettings() {
 
@@ -1085,6 +1083,9 @@ function loadSettings() {
                 delete saved.sensitivity;
                 delete saved.closedTime;
                 delete saved.yawnOpen;
+                delete saved.yawnEnabled;
+                delete saved.winkEnabled;
+                delete saved.handEnabled;
                 saved.settingsVersion = SETTINGS_VERSION;
                 localStorage.setItem("sleepySettings", JSON.stringify(saved));
             }
@@ -1132,17 +1133,17 @@ function loadSettings() {
 const PRESETS = {
     class: {
         label: "🏫 授業モード",
-        values: { drowsyEnabled: true, yawnEnabled: true, awayEnabled: true,
+        values: { drowsyEnabled: true, yawnEnabled: false, awayEnabled: true,
                   winkEnabled: true, handEnabled: true, missionEnabled: false, volume: 20 }
     },
     study: {
         label: "📚 自習モード",
-        values: { drowsyEnabled: true, yawnEnabled: true, awayEnabled: true,
+        values: { drowsyEnabled: true, yawnEnabled: false, awayEnabled: true,
                   winkEnabled: false, handEnabled: false, missionEnabled: true, volume: 60 }
     },
     drive: {
         label: "🚗 運転モード",
-        values: { drowsyEnabled: true, yawnEnabled: true, awayEnabled: false,
+        values: { drowsyEnabled: true, yawnEnabled: false, awayEnabled: false,
                   winkEnabled: false, handEnabled: false, missionEnabled: false,
                   photoEnabled: false, closedTime: 1.5, volume: 100 }
     }
@@ -1184,7 +1185,7 @@ let frameWin = null;         // 検出ループを回しているウィンドウ
 // 使い方：URLの後ろに ?research=1 を付ける
 // ============================
 
-const APP_VERSION = "2026-12-13f";
+const APP_VERSION = "2026-12-13g";
 
 // Google Apps Script の「ウェブアプリのURL」をここに貼る
 // （URLの ?collect=... でも指定できる）
@@ -1355,7 +1356,9 @@ function saveSettings() {
 // 研究モードで固定する設定（全員同じ基準で判定するため）
 const RESEARCH_FIXED = {
     drowsyEnabled: true,
-    yawnEnabled: true,
+    yawnEnabled: false,
+    winkEnabled: false,
+    handEnabled: false,
     awayEnabled: true,
     closedTime: 2,
     sensitivity: 0.3,
@@ -2427,8 +2430,7 @@ function onResults(faceResult, handResult, now) {
 
     mouthText.textContent =
         "口の開き具合 " + mouth.toFixed(2) +
-        "（" + yawnThreshold().toFixed(2) + "以上が" +
-        settings.yawnTime.toFixed(1) + "秒続くとあくび）";
+        "（" + yawnThreshold().toFixed(2) + "以上で「口を大きく開けた」と判定：起こしミッションで使用）";
 
 
     // ----------------------------
@@ -2594,9 +2596,12 @@ function checkClosedTime(now) {
 // あくび
 // ============================
 
+// あくびは生理現象で居眠りの判定には使わないため、検知しない
+const YAWN_DETECTION = false;
+
 function handleYawn(mouth, now) {
 
-    if (!settings.yawnEnabled) return false;
+    if (!YAWN_DETECTION || !settings.yawnEnabled) return false;
 
     if (mouth >= yawnThreshold()) {
 
@@ -3116,7 +3121,7 @@ function renderMeter() {
         (blinkBase.mean === null
             ? "長い瞬目：基準を測定中（開始から1分）"
             : "長い瞬目 " + slowBlinks.length + "回（1分）") +
-        "／あくび " + yawnTimes.length + "回（5分）";
+        "";
 
 }
 
@@ -3926,7 +3931,6 @@ function showReport() {
     const rows = [
         ["⏱ 使用時間", formatDuration(length)],
         ["😴 居眠り", drowsy + "回"],
-        ["🥱 あくび", yawn + "回"],
         ["🚶 離席", s.aways + "回（合計 " + formatDuration(s.awayMs) + "）"],
         ["✋ 挙手", s.raises + "回"],
         ["👁️ 目を閉じていた割合（PERCLOS）", avg === null ? "---" : "平均 " + avg + "%／最大 " + s.meterMax + "%"],
@@ -4150,7 +4154,7 @@ function openConsent() {
         '<h2>🔬 研究へのご協力のお願い</h2>' +
         '<p>このページは、居眠り検知の研究のためのものです。検知の結果を研究チームのGoogleスプレッドシートに自動で送信します。</p>' +
         '<ul>' +
-        '<li><b>送信するもの</b>：アンケートの答え、居眠り・あくびなどの回数、目を閉じていた割合（PERCLOS）・まばたきの数値、使用時間、自動でつけられる番号（同じ端末のデータをまとめるためのもので、名前とは結びつきません）</li>' +
+        '<li><b>送信するもの</b>：アンケートの答え、居眠り・離席などの回数、目を閉じていた割合（PERCLOS）・まばたきの数値、使用時間、自動でつけられる番号（同じ端末のデータをまとめるためのもので、名前とは結びつきません）</li>' +
         '<li><b>送信しないもの</b>：カメラの映像、写真、名前</li>' +
         '<li>参加は自由です。いつでも「検知停止」を押してやめられます</li>' +
         '<li>集めたデータは、この研究の目的以外には使いません</li>' +
