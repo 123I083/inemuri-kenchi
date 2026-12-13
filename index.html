@@ -1197,7 +1197,7 @@ let frameWin = null;         // 検出ループを回しているウィンドウ
 // 使い方：URLの後ろに ?research=1 を付ける
 // ============================
 
-const APP_VERSION = "2026-12-13i";
+const APP_VERSION = "2026-12-13j";
 
 // Google Apps Script の「ウェブアプリのURL」をここに貼る
 // （URLの ?collect=... でも指定できる）
@@ -1984,6 +1984,30 @@ document.addEventListener("visibilitychange", () => {
     // 小窓で測定中なら、元のタブが隠れても続ける
     if (pipWindow) return;
 
+    // 研究用：小窓なしでタブが隠れていた（測定できなかった）時間を記録する
+    if (session) {
+        const t = Date.now();
+        if (document.visibilityState === "hidden") {
+            session.hiddenSince = t;
+            session.events.push({ t: t - session.start, type: "hidden" });
+            addLog("⚠ タブが隠れたため、測定が止まっています");
+        } else if (session.hiddenSince) {
+            session.hiddenMs += t - session.hiddenSince;
+            session.hiddenSince = null;
+            session.events.push({ t: t - session.start, type: "visible" });
+            addLog("タブに戻りました（測定を再開）");
+
+            // 研究モード：小窓を開き直してもらう（ボタンを押す操作が必要なため）
+            if (usePipForResearch()) {
+                openModal(
+                    '<h2>小窓を開き直してください</h2>' +
+                    '<p>小窓が閉じていたため、ほかのタブを見ている間は測定が止まっていました。下のボタンを押して小窓を開き直してから、講義動画のタブに戻ってください。</p>' +
+                    '<div class="modal-buttons"><button onclick="closeModal(); togglePip();">小窓を開く</button></div>'
+                );
+            }
+        }
+    }
+
     // 非表示中は検知できないので、どちらの場合も途中経過をリセット
     resetState();
 
@@ -2124,14 +2148,30 @@ function startCalibration() {
         '<li>口を大きく「あー」と開ける（4秒）</li>' +
         '</ol>' +
         '<p>それぞれの段階は、音声の案内が終わってから数え始めます。うまく測れなかったときは、その段階をもう一度行います。顔が画面に映るようにしてから始めてください。</p>' +
-        '<div class="modal-buttons"><button onclick="beginCalibration()">始める</button></div>'
+        (usePipForResearch()
+            ? '<p><b>「小窓で始める」を押すと、検知の画面が小さな窓になり、いつも手前に表示されます。</b>キャリブレーションが終わったら、講義動画を別のタブで開いてください。小窓は最後まで閉じないでください。</p>'
+            : research.enabled
+                ? '<p><b>このブラウザは小窓に対応していません。</b>測定中にほかのタブやアプリに切り替えると測定が止まります。PCのChromeかEdgeで開き直すのがおすすめです。</p>'
+                : '') +
+        '<div class="modal-buttons"><button onclick="beginCalibration()">' +
+        (usePipForResearch() ? '小窓で始める' : '始める') + '</button></div>'
     );
 
 }
 
-function beginCalibration() {
+function usePipForResearch() {
+    return research.enabled && "documentPictureInPicture" in window;
+}
+
+async function beginCalibration() {
     closeModal();
     calTries = 0;
+
+    // 研究モード：講義動画を別のタブで見ても測定が止まらないよう、小窓にしてから始める
+    if (usePipForResearch() && !pipWindow) {
+        await togglePip();
+    }
+
     enterCalStage("eyes");
 }
 
@@ -3764,6 +3804,8 @@ function startSession() {
         missions: 0,
         missionMs: 0,
         photos: 0,
+        hiddenMs: 0,         // 小窓なしでタブが隠れていた（測定できなかった）時間
+        hiddenSince: null,
         // 研究用
         research: research.enabled ? research.pre : null,
         minutes: [],
@@ -4088,6 +4130,7 @@ function buildPayload(s, length, drowsy, yawn, avg) {
             yawnCounted: yawn,
             aways: s.aways,
             awaySec: Math.round(s.awayMs / 1000),
+            hiddenSec: Math.round((s.hiddenMs + (s.hiddenSince ? Date.now() - s.hiddenSince : 0)) / 1000),
             raises: s.raises,
             meterAvg: avg === null ? "" : avg,
             meterMax: avg === null ? "" : s.meterMax,
