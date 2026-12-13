@@ -1184,7 +1184,7 @@ let frameWin = null;         // 検出ループを回しているウィンドウ
 // 使い方：URLの後ろに ?research=1 を付ける
 // ============================
 
-const APP_VERSION = "2026-12-13d";
+const APP_VERSION = "2026-12-13e";
 
 // Google Apps Script の「ウェブアプリのURL」をここに貼る
 // （URLの ?collect=... でも指定できる）
@@ -1492,7 +1492,7 @@ let openLeft = null;     // 同（本人の左目）
 let closedRight = null;  // 閉眼時のEAR（本人の右目）
 let closedLeft = null;   // 同（本人の左目）
 const CLOSED_CAL_TIME = 5000;   // 目を閉じてもらう時間（ms）
-const CLOSED_CAL_SKIP = 2000;   // そのうち、案内を聞いて目を閉じ終わるまでの最初の時間は使わない（ms）
+const CLOSED_CAL_SKIP = 1000;   // そのうち、目を閉じ終わるまでの最初の時間は使わない（ms）
 
 let calibrating = false;
 let calibrationStart = null;
@@ -2042,16 +2042,17 @@ function detectFrame() {
 
 const CAL_MAX_TRIES = 3;          // 1つの段階をやり直す最大の回数
 const CHECK_TIME = 5000;          // 確認：もう一度目を閉じてもらう時間（ms）
-const CHECK_SKIP = 2000;          // そのうち、案内を聞いて目を閉じるまでの時間は使わない（ms）
+const CHECK_SKIP = 1000;          // そのうち、目を閉じ終わるまでの時間は使わない（ms）
 const CHECK_PASS = 0.7;           // 確認：この割合以上のフレームで「閉じている」と判定できれば合格
 let calTries = 0;                 // 今の段階のやり直し回数
 let calCheck = "";                // 確認の結果（閉じていると判定できたフレームの割合）
 let pendingSession = false;       // キャリブレーションが終わったら測定（セッション）を始める
+let calReadyAt = 0;               // 音声の案内が終わり、その段階の計測を始めてよい時刻
 
 const CAL_GUIDE = {
     eyes: "両目を開けて、正面を見てください",
     closed: "目を閉じてください。音が鳴ったら、目を開けてください",
-    check: "確認です。もう一度、目を閉じてください。音が鳴ったら、目を開けてください",
+    check: "確認です。もう一度、目を閉じてください",
     mouth: "目を開けて、口を大きく、あー、と開けてください"
 };
 
@@ -2065,16 +2066,23 @@ const CAL_TITLE = {
 const CAL_LENGTH = { eyes: CALIBRATION_TIME, closed: CLOSED_CAL_TIME, check: CHECK_TIME, mouth: MOUTH_CAL_TIME };
 
 // 音声で読み上げる（目を閉じていても分かるように）
-function say(text) {
+// onDone：読み上げが終わったとき（読み上げられないときは false を返す）
+function say(text, onDone) {
     try {
-        if (!window.speechSynthesis || settings.volume <= 0) return;
+        if (!window.speechSynthesis || settings.volume <= 0) return false;
         speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(text);
         u.lang = "ja-JP";
         u.volume = Math.min(1, settings.volume / 100);
+        if (onDone) {
+            u.onend = onDone;
+            u.onerror = onDone;
+        }
         speechSynthesis.speak(u);
+        return true;
     } catch (e) {
         console.warn(e);
+        return false;
     }
 }
 
@@ -2092,7 +2100,7 @@ function startCalibration() {
     statusEl.textContent = "キャリブレーションの説明を読んで「始める」を押してください";
 
     openModal(
-        '<h2>はじめにキャリブレーション（約20秒）</h2>' +
+        '<h2>はじめにキャリブレーション（約30秒）</h2>' +
         '<p>あなたの目と口の大きさを測り、判定をあなたに合わせます。音声で案内するので、それに合わせてください。</p>' +
         '<ol>' +
         '<li>両目を開けて、正面を見る（3秒）</li>' +
@@ -2100,7 +2108,7 @@ function startCalibration() {
         '<li>確認のため、もう一度目を閉じる。音が鳴ったら目を開ける（5秒）</li>' +
         '<li>口を大きく「あー」と開ける（4秒）</li>' +
         '</ol>' +
-        '<p>うまく測れなかったときは、その段階をもう一度行います。顔が画面に映るようにしてから始めてください。</p>' +
+        '<p>それぞれの段階は、音声の案内が終わってから数え始めます。うまく測れなかったときは、その段階をもう一度行います。顔が画面に映るようにしてから始めてください。</p>' +
         '<div class="modal-buttons"><button onclick="beginCalibration()">始める</button></div>'
     );
 
@@ -2124,7 +2132,21 @@ function enterCalStage(stage, retry) {
     if (stage === "mouth") { samples.mouth = []; }
 
     chime(523, 659);
-    say((retry ? retry + "。もう一度行います。" : "") + CAL_GUIDE[stage]);
+
+    // 案内を聞き終わってから計測を始める（読み上げが終わって0.5秒後）
+    calReadyAt = Infinity;
+    const spoken = say((retry ? retry + "。もう一度行います。" : "") + CAL_GUIDE[stage], () => {
+        if (calibrationStage === stage) calReadyAt = Date.now() + 500;
+    });
+    if (spoken) {
+        // 読み上げが終わった知らせが来ないときのため、10秒たったら始める
+        setTimeout(() => {
+            if (calibrationStage === stage && calReadyAt === Infinity) calReadyAt = Date.now();
+        }, 10000);
+    } else {
+        // 音声が使えないときは、画面の案内を読む時間として2秒待つ
+        calReadyAt = Date.now() + 2000;
+    }
     if (retry) addLog("キャリブレーション：" + retry + "（やり直し " + calTries + "回目）");
 
 }
@@ -2335,6 +2357,12 @@ function onResults(faceResult, handResult, now) {
         // 説明画面で「始める」を押すまでは測らない
         if (calibrationStage === "intro") {
             statusEl.textContent = "キャリブレーションの説明を読んで「始める」を押してください";
+            return;
+        }
+
+        // 音声の案内が終わるまでは、時間を数えない
+        if (now < calReadyAt) {
+            statusEl.textContent = CAL_TITLE[calibrationStage] + "（案内を聞いてください）";
             return;
         }
 
