@@ -1109,6 +1109,13 @@ function loadSettings() {
         settings.missionEnabled = researchCond === "B";
     }
 
+    // 条件A：知らせない（写真・回数の表示もしない）
+    if (silentMode()) {
+        settings.photoEnabled = false;
+        const box = document.querySelector(".counts");
+        if (box) box.hidden = true;
+    }
+
     for (const id in CHECKS) {
         $(id).checked = settings[CHECKS[id]];
     }
@@ -1173,7 +1180,12 @@ const URL_NUMBERS = {
 };
 
 let urlMode = null;
-let researchCond = "";       // 研究の条件："A"（警告音のみ）/ "B"（警告音＋口開けミッション）
+let researchCond = "";       // 研究の条件："A"（警告なし：検知して記録だけする）/ "B"（警告音＋警告画面＋口開けミッション）
+
+// 条件A：検知はするが、音・画面・写真などで本人には知らせない（比較のための対照条件）
+function silentMode() {
+    return researchCond === "A";
+}
 let autoStopMinutes = 0;     // 0 なら自動終了しない
 let autoStopTimer = null;
 let autoStopEnd = 0;
@@ -1185,7 +1197,7 @@ let frameWin = null;         // 検出ループを回しているウィンドウ
 // 使い方：URLの後ろに ?research=1 を付ける
 // ============================
 
-const APP_VERSION = "2026-12-13g";
+const APP_VERSION = "2026-12-13h";
 
 // Google Apps Script の「ウェブアプリのURL」をここに貼る
 // （URLの ?collect=... でも指定できる）
@@ -1243,12 +1255,12 @@ function applyUrlParams() {
         applied.push("⏱ " + duration + "分で自動終了");
     }
 
-    // 条件：A＝警告音＋警告画面だけ、B＝警告のあと口を開けるミッション
+    // 条件：A＝警告なし（記録だけ）、B＝警告のあと口を開けるミッション
     const cond = (params.get("cond") || "").toUpperCase();
 
     if (cond === "A" || cond === "B") {
         researchCond = cond;
-        applied.push(cond === "A" ? "条件A（警告のみ）" : "条件B（警告＋口開けミッション）");
+        applied.push(cond === "A" ? "条件A（警告なし・記録のみ）" : "条件B（警告＋口開けミッション）");
     }
 
     const mode = params.get("mode");
@@ -2731,13 +2743,24 @@ function recordWake() {
     session.wakes.push(t);
     session.events.push({ t: t, type: "wake" });
 
-    addLog("⏰ 警告が止まりました（起きた）");
+    addLog(silentMode() ? "⏰ 目を開けました（居眠り終了）" : "⏰ 警告が止まりました（起きた）");
     notify("wake", { t: Math.round(t / 1000) });
 
 }
 
 // 起きてから次に居眠りするまでの時間（覚醒持続時間）を計算する
 // 次の居眠りがないまま終わったものは、終了までの時間を「以上」として残す
+// 居眠りしていた時間：居眠りと判定されてから起きる（警告が止まる／条件Aでは目を開ける）まで
+// 起きないまま終わったものは、終了までの時間とする
+function drowsySpans(s, endMs) {
+
+    return s.drowsyStarts.map(d => {
+        const w = s.wakes.find(x => x >= d);
+        return Math.round(((w !== undefined ? w : endMs) - d) / 1000);
+    });
+
+}
+
 function awakeDurations(s, endMs) {
 
     return s.wakes.map(w => {
@@ -2750,6 +2773,17 @@ function awakeDurations(s, endMs) {
 }
 
 function updateAlertView() {
+
+    // 条件A：本人には何も知らせない（起きた時刻の記録だけ行う）
+    if (silentMode()) {
+        if (activeAlerts.size === 0 && drowsyAlarm) {
+            drowsyAlarm = false;
+            if (!suppressWake && detecting) {
+                recordWake();
+            }
+        }
+        return;
+    }
 
     if (activeAlerts.size > 0) {
 
@@ -3936,7 +3970,8 @@ function showReport() {
         ["👁️ 目を閉じていた割合（PERCLOS）", avg === null ? "---" : "平均 " + avg + "%／最大 " + s.meterMax + "%"],
         ["👁️ 長い瞬目", s.blinkBaseMs === "" ? "基準が測れませんでした"
             : s.slowBlinks + "回（基準 " + s.blinkBaseMs + "ms）"],
-        ["⏰ 起きていられた時間", awakeText(awakeDurations(s, length))],
+        ["😴 居眠りしていた時間", (() => { const l = drowsySpans(s, length); return l.length === 0 ? "0秒" : "合計 " + formatDuration(l.reduce((t, x) => t + x, 0) * 1000) + "（" + l.length + "回）"; })()],
+        ["⏰ 起きていられた時間", silentMode() ? "―（警告なしの条件）" : awakeText(awakeDurations(s, length))],
         ["📸 居眠り写真", s.photos + "枚"],
         ["🔔 起こしミッション", s.missions === 0 ? "0回"
             : s.missions + "回（平均 " + formatDuration(s.missionMs / s.missions) + "でクリア）"]
@@ -4063,6 +4098,13 @@ function buildPayload(s, length, drowsy, yawn, avg) {
             cond: researchCond,
             mission: settings.missionEnabled ? 1 : 0
         },
+        drowsyTime: (() => {
+            const list = drowsySpans(s, length);
+            return {
+                totalSec: list.reduce((t, x) => t + x, 0),
+                list: list.join(",")
+            };
+        })(),
         awake: (() => {
             const list = awakeDurations(s, length);
             const done = list.filter(x => !x.censored);
