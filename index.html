@@ -123,7 +123,7 @@ video {
     margin: 0 0 8px;
 }
 
-/* ---------- 眠気メーター ---------- */
+/* ---------- PERCLOS表示 ---------- */
 
 .meter-box {
     background: #fff;
@@ -483,6 +483,79 @@ body.pip #meterDetail {
     width: 14px;
 }
 
+.kss label {
+    min-height: 34px;
+}
+
+/* VAS：目盛りのない1本の線 */
+.vas-wrap {
+    background: #f1f5f9;
+    border-radius: 8px;
+    padding: 14px 10px;
+}
+
+.vas-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.vas-end {
+    flex-shrink: 0;
+    font-size: 13px;
+    line-height: 1.3;
+    text-align: center;
+    width: 56px;
+}
+
+.vas {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    margin: 0;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+}
+
+.vas::-webkit-slider-runnable-track {
+    height: 3px;
+    background: #222;
+}
+
+.vas::-moz-range-track {
+    height: 3px;
+    background: #222;
+}
+
+.vas::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 4px;
+    height: 28px;
+    margin-top: -12.5px;
+    background: #dc2626;
+    border: none;
+    border-radius: 1px;
+}
+
+.vas::-moz-range-thumb {
+    width: 4px;
+    height: 28px;
+    background: #dc2626;
+    border: none;
+    border-radius: 1px;
+}
+
+/* まだ答えていないときは印を出さない（真ん中に誘導しないため） */
+.vas.untouched::-webkit-slider-thumb {
+    opacity: 0;
+}
+
+.vas.untouched::-moz-range-thumb {
+    opacity: 0;
+}
+
 .modal-error {
     color: #dc2626;
     font-size: 14px;
@@ -683,9 +756,9 @@ body.pip #meterDetail {
     <div id="reportComment"></div>
     <table id="reportTable"></table>
     <div class="chart-wrap">
-        <div class="chart-title">眠気の推移</div>
+        <div class="chart-title">目を閉じていた割合（PERCLOS）の推移</div>
         <div class="chart-legend">
-            <span><i class="swatch-line"></i>眠気メーター</span>
+            <span><i class="swatch-line"></i>PERCLOS（直近1分）</span>
             <span><i class="swatch-dot" style="background:#dc2626"></i>😴 居眠り</span>
             <span><i class="swatch-dot" style="background:#d97706"></i>🥱 あくび</span>
             <span><i class="swatch-dot" style="background:#64748b"></i>🚶 離席</span>
@@ -713,7 +786,7 @@ body.pip #meterDetail {
 
 <div class="meter-box">
     <div class="meter-head">
-        <span class="meter-title">😪 眠気メーター</span>
+        <span class="meter-title">👁️ 目を閉じていた割合（PERCLOS・直近1分）</span>
         <span id="meterLevel">---</span>
     </div>
     <div class="meter"><div id="meterBar"></div></div>
@@ -799,7 +872,7 @@ body.pip #meterDetail {
         目の感度：<span id="sensitivityValue"></span>
         （高いほど「閉じている」と判定されやすい）
     </label>
-    <input type="range" id="sensitivityInput" min="0.2" max="0.9" step="0.05">
+    <input type="range" id="sensitivityInput" min="0.1" max="0.9" step="0.05">
 
     <label for="photoCountInput">
         写真を撮る回数：居眠り<span id="photoCountValue"></span>回ごと
@@ -808,9 +881,9 @@ body.pip #meterDetail {
 
     <h3>あくび</h3>
     <label for="yawnOpenInput">
-        口の開き具合のしきい値：<span id="yawnOpenValue"></span>（小さいほど敏感）
+        大きく開けていると判定する口の開き：最大の<span id="yawnOpenValue"></span>以上（小さいほど敏感）
     </label>
-    <input type="range" id="yawnOpenInput" min="0.3" max="0.9" step="0.05">
+    <input type="range" id="yawnOpenInput" min="0.2" max="0.9" step="0.05">
 
     <label for="yawnTimeInput">
         あくびと判定するまでの時間：<span id="yawnTimeValue"></span>秒
@@ -840,10 +913,12 @@ body.pip #meterDetail {
     【使い方】<br>
     ・開始直後の3秒間はキャリブレーションです。両目を開けて、口を閉じて画面を見ていてください。<br>
     ・口を大きく開けた状態が続くと「あくび」として数えます（話しているときの短い口の開きでは数えません）。<br>
-    ・眠気メーターは、直近1分間の「目を閉じていた時間の割合」「ゆっくりしたまばたき」と、直近5分間の「あくび」から眠気を0〜100で表します。60を超えると休憩をすすめます。<br>
+    ・PERCLOSは、直近1分間のうち目を閉じていた（開きが基準の20%以下）時間の割合です。<br>
+    ・長い瞬目は、測定開始から1分間の平均まばたき時間を基準にし、それより10%以上長いまばたきを数えます。<br>
     ・顔が映らない状態が続くと「離席」として記録します。目を閉じたまま顔が見えなくなった場合は、離席ではなく居眠りとして扱います。<br>
     ・写真の機能がオンのときは、居眠りが3回（設定で変更可）になるたびに、寝顔をスタンプつきの「居眠り証明写真」にします。<br>
-    ・起こしミッションがオンのときは、居眠り警告が鳴ったあと「手を挙げる」「口を大きく開ける」のどちらかをクリアするまで音が止まりません。<br>
+    ・起こしミッションがオンのときは、居眠り警告が鳴ったあと「口を大きく開けて1秒」をクリアするまで音が止まりません。<br>
+    ・開始直後のキャリブレーションでは、①両目を開けて正面を見る（3秒）、②口を大きく「あー」と開ける（3秒）の順に行います。<br>
     ・「検知停止」を押すと、今回のレポートと眠気の推移グラフが表示されます。<br>
     ・PCのEdge・Chromeでは「小窓で表示」を押すと、検知の画面が常に手前に出る小さな窓になり、ほかのタブやアプリを使いながら測定を続けられます。<br>
     ・URLの後ろに設定を付けると、その設定で開けます（例：?mode=class、?vol=0、?mission=0）。<br>
@@ -930,17 +1005,17 @@ const HAND_RELEASE = 1000;       // 手を下ろして何ms経ったら解除か
 const YAWN_RECOVER = 0.7;        // 口の開きがしきい値のこの割合まで戻ったら「閉じた」とみなす
 const EVENT_SHOW = 3000;         // 「あくびを検知」の表示時間（ms）
 
-// 眠気メーター
-const METER_WINDOW = 60000;      // 目を閉じていた割合・ゆっくりまばたきを見る期間（ms）
-const YAWN_WINDOW = 300000;      // あくびの回数を見る期間（ms）
-const METER_MIN_DATA = 10000;    // メーターを表示するのに必要な測定時間（ms）
-const SLOW_BLINK_MIN = 400;      // この時間以上目を閉じたまばたきを「ゆっくり」とみなす（ms）
-const PERCLOS_FULL = 0.25;       // 目を閉じていた割合がこの値で満点
-const SLOW_BLINK_FULL = 4;       // ゆっくりまばたき（1分）がこの回数で満点
-const YAWN_FULL = 3;             // あくび（5分）がこの回数で満点
-const METER_WARN = 60;           // この値を超えたら休憩をすすめる
-const METER_REARM = 40;          // この値を下回ったら、次の通知ができるようにする
-const SERIES_STEP = 5000;        // グラフ用に眠気を記録する間隔（ms）
+// PERCLOS（目を閉じていた割合）と長い瞬目
+// PERCLOS：1分間のうち、目の開きが80%以上閉じていた時間の割合（Wierwille 1994／FHWA 1998）
+// 長い瞬目：覚醒時の平均瞬目持続時間より10%長い瞬目（北島ら、科研費10710035「Long10」）
+const METER_WINDOW = 60000;      // PERCLOSを見る期間（1分）
+const YAWN_WINDOW = 300000;      // あくびの回数を見る期間（ms）※表示のみ
+const METER_MIN_DATA = 10000;    // PERCLOSを表示するのに必要な測定時間（ms）
+const BASELINE_MS = 60000;       // 覚醒時の基準をとる期間（測定開始から1分）
+const BASELINE_MIN_BLINKS = 5;   // 基準をとるのに必要なまばたきの回数
+const BLINK_MIN_MS = 50;         // これより短い閉眼（1フレームのみ）は検出のゆらぎとして除く
+const LONG_BLINK_RATIO = 1.1;    // 基準の平均より10%長いまばたきを「長い瞬目」とする
+const SERIES_STEP = 5000;        // グラフ用に記録する間隔（ms）
 
 // 起こしミッション
 const MISSIONS = {
@@ -964,9 +1039,9 @@ const settings = {
     photoCount: 3,      // 居眠り何回ごとに写真を撮るか
     winkEnabled: true,
     handEnabled: true,
-    closedTime: 3,      // 秒
-    sensitivity: 0.5,   // 開眼時EARの何割を下回ったら「閉じている」か
-    yawnOpen: 0.5,      // 口の開き具合（縦÷横）のしきい値
+    closedTime: 2,      // 秒（閉眼が2秒以上で居眠り：富山県立大学 内藤ら 2013）
+    sensitivity: 0.2,   // 開眼時の何割以下を「閉じている」とするか（PERCLOSの80%閉眼＝開き20%以下）
+    yawnOpen: 0.5,      // その人の最大の口の開きの何割以上を「大きく開けている」とするか
     yawnTime: 1.5,      // 秒
     awayTime: 10,       // 秒
     cooldown: 15,       // 秒
@@ -988,7 +1063,7 @@ const CHECKS = {
 const RANGES = {
     closedTimeInput: ["closedTime", v => v.toFixed(1)],
     sensitivityInput: ["sensitivity", v => Math.round(v * 100) + "%"],
-    yawnOpenInput: ["yawnOpen", v => v.toFixed(2)],
+    yawnOpenInput: ["yawnOpen", v => Math.round(v * 100) + "%"],
     yawnTimeInput: ["yawnTime", v => v.toFixed(1)],
     awayTimeInput: ["awayTime", v => v],
     photoCountInput: ["photoCount", v => v],
@@ -997,7 +1072,7 @@ const RANGES = {
 };
 
 // 設定の形を変えたら数字を上げる（古い保存値を直すため）
-const SETTINGS_VERSION = 5;
+const SETTINGS_VERSION = 6;
 
 function loadSettings() {
 
@@ -1005,9 +1080,11 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem("sleepySettings"));
         if (saved) {
 
-            // 目の判定を50%に変えた版より前の設定は、目の感度だけ新しい値にする
+            // 判定基準を先行研究に合わせた版より前の設定は、判定の値だけ新しい値にする
             if (saved.settingsVersion !== SETTINGS_VERSION) {
                 delete saved.sensitivity;
+                delete saved.closedTime;
+                delete saved.yawnOpen;
                 saved.settingsVersion = SETTINGS_VERSION;
                 localStorage.setItem("sleepySettings", JSON.stringify(saved));
             }
@@ -1024,6 +1101,11 @@ function loadSettings() {
     // 研究モードでは判定の設定を固定する
     if (research.enabled) {
         Object.assign(settings, RESEARCH_FIXED);
+    }
+
+    // 条件の指定があれば、起こしミッションのオン/オフを決める
+    if (researchCond) {
+        settings.missionEnabled = researchCond === "B";
     }
 
     for (const id in CHECKS) {
@@ -1090,6 +1172,7 @@ const URL_NUMBERS = {
 };
 
 let urlMode = null;
+let researchCond = "";       // 研究の条件："A"（警告音のみ）/ "B"（警告音＋口開けミッション）
 let autoStopMinutes = 0;     // 0 なら自動終了しない
 let autoStopTimer = null;
 let autoStopEnd = 0;
@@ -1101,7 +1184,7 @@ let frameWin = null;         // 検出ループを回しているウィンドウ
 // 使い方：URLの後ろに ?research=1 を付ける
 // ============================
 
-const APP_VERSION = "2026-11-02";
+const APP_VERSION = "2026-12-13b";
 
 // Google Apps Script の「ウェブアプリのURL」をここに貼る
 // （URLの ?collect=... でも指定できる）
@@ -1117,14 +1200,16 @@ const research = {
     payload: null        // 最後に作った送信データ
 };
 
+// 日本語版カロリンスカ眠気尺度（KSS-J）
+// 表記は1尺度おき（奇数のみ）。偶数はその間を表す
 const KSS_LABELS = {
-    1: "とてもはっきり目が覚めている",
+    1: "非常にはっきり目覚めている",
     2: "",
-    3: "目が覚めている",
+    3: "目覚めている",
     4: "",
     5: "どちらでもない",
     6: "",
-    7: "眠い（でも起きているのに努力はいらない）",
+    7: "眠い",
     8: "",
     9: "とても眠い（眠気と戦っている）"
 };
@@ -1155,6 +1240,14 @@ function applyUrlParams() {
     if (duration > 0 && duration <= 180) {
         autoStopMinutes = duration;
         applied.push("⏱ " + duration + "分で自動終了");
+    }
+
+    // 条件：A＝警告音＋警告画面だけ、B＝警告のあと口を開けるミッション
+    const cond = (params.get("cond") || "").toUpperCase();
+
+    if (cond === "A" || cond === "B") {
+        researchCond = cond;
+        applied.push(cond === "A" ? "条件A（警告のみ）" : "条件B（警告＋口開けミッション）");
     }
 
     const mode = params.get("mode");
@@ -1264,8 +1357,8 @@ const RESEARCH_FIXED = {
     drowsyEnabled: true,
     yawnEnabled: true,
     awayEnabled: true,
-    closedTime: 3,
-    sensitivity: 0.5,
+    closedTime: 2,
+    sensitivity: 0.2,
     yawnOpen: 0.5,
     yawnTime: 1.5,
     awayTime: 10,
@@ -1391,6 +1484,10 @@ const handHold = new HoldDetector(HAND_HOLD, HAND_RELEASE);
 
 // キャリブレーションで測る基準値
 let openRight = null;    // 開眼時のEAR（本人の右目）
+let mouthMax = null;     // キャリブレーションで測った、その人の最大の口の開き（MAR）
+const MOUTH_CAL_TIME = 3000;    // 口を大きく開けてもらう時間（ms）
+const DEFAULT_YAWN_MAR = 0.5;   // 口のキャリブレーションができなかったときのしきい値（MAR）
+let calibrationStage = "eyes";  // "eyes"（目を開けて正面）→ "mouth"（口を大きく開ける）
 let openLeft = null;     // 同（本人の左目）
 
 let calibrating = false;
@@ -1418,6 +1515,8 @@ const ALERTS = {
 
 const activeAlerts = new Set();
 let beepTimer = null;
+let drowsyAlarm = false;     // 居眠りの警告（とミッション）が鳴っている途中か
+let suppressWake = false;    // 停止・リセットで警告が止まったときは「起きた」と数えない
 const lastCountedAt = { drowsy: null, yawn: null };   // 最後に数えた時刻（クールタイム用）
 const counts = { drowsy: 0, yawn: 0 };
 
@@ -1429,7 +1528,7 @@ let raisedAt = null;
 let winkProgress = 0;
 let handProgress = 0;
 
-// 眠気メーター
+// PERCLOS・長い瞬目
 let meterLog = [];           // {t, dt, closed} 直近1分の測定記録
 let meterTotalMs = 0;        // meterLog の合計時間
 let meterClosedMs = 0;       // そのうち目を閉じていた時間
@@ -1437,7 +1536,8 @@ let meterLastT = null;
 let blinkStart = null;       // 目を閉じ始めた時刻（まばたきの長さを測る）
 let slowBlinks = [];         // ゆっくりまばたきの時刻
 let yawnTimes = [];          // あくびの時刻
-let meterScore = null;       // 現在の眠気（0〜100、測定中は null）
+let meterScore = null;       // 現在のPERCLOS（%、測定中は null）
+let blinkBase = { start: null, sum: 0, n: 0, mean: null };  // 長い瞬目の基準（覚醒時の平均瞬目持続時間）
 let meterWarned = false;
 let meterViewAt = 0;
 
@@ -1511,6 +1611,12 @@ function calculateMAR(face) {
     if (horizontal === 0) return 0;
 
     return vertical / horizontal;
+}
+
+// 口を「大きく開けている」とするしきい値（MAR）
+// キャリブレーションで測った最大の開き × 設定の割合。測れなかったときは固定値
+function yawnThreshold() {
+    return mouthMax ? mouthMax * settings.yawnOpen : DEFAULT_YAWN_MAR;
 }
 
 function average(list) {
@@ -1780,6 +1886,8 @@ function stopStream() {
 // 途中経過と警告をすべて消す
 function resetState() {
 
+    suppressWake = true;
+
     history = { right: [], left: [], mouth: [] };
 
     eyesClosedStart = null;
@@ -1793,6 +1901,9 @@ function resetState() {
     for (const key of [...activeAlerts]) {
         setAlert(key, false);
     }
+
+    drowsyAlarm = false;
+    suppressWake = false;
 
     winkHold.reset();
     handHold.reset();
@@ -1914,7 +2025,8 @@ function startCalibration() {
 
     calibrating = true;
     calibrationStart = null;
-    samples = { right: [], left: [] };
+    calibrationStage = "eyes";
+    samples = { right: [], left: [], mouth: [] };
 
     statusEl.textContent = "顔を検出しています...";
 
@@ -1936,6 +2048,16 @@ function finishCalibration() {
         openRight = null;
         openLeft = null;
 
+    }
+
+    // 口：開けてもらった間の上位10%の値を最大の開きとする（一瞬の外れ値を避ける）
+    if (samples.mouth && samples.mouth.length >= 10) {
+        const sorted = [...samples.mouth].sort((a, b) => a - b);
+        const top = sorted[Math.floor(sorted.length * 0.9)];
+        // 大きく開けられていない（あくびのしきい値より小さい）ときは使わない
+        mouthMax = top >= 0.3 ? top : null;
+    } else {
+        mouthMax = null;
     }
 
     lastFaceSeen = Date.now();
@@ -2034,19 +2156,38 @@ function onResults(faceResult, handResult, now) {
             calibrationStart = now;
         }
 
-        samples.right.push(rightEAR);
-        samples.left.push(leftEAR);
+        if (calibrationStage === "eyes") {
 
-        const remain = Math.ceil(
-            (CALIBRATION_TIME - (now - calibrationStart)) / 1000
-        );
+            // 1段階目：両目を開けて正面を見る（開眼時の目の大きさを測る）
+            samples.right.push(rightEAR);
+            samples.left.push(leftEAR);
 
-        statusEl.textContent =
-            "キャリブレーション中… 両目を開けて正面を見てください（残り" +
-            Math.max(remain, 0) + "秒）";
+            const remain = Math.ceil((CALIBRATION_TIME - (now - calibrationStart)) / 1000);
 
-        if (now - calibrationStart >= CALIBRATION_TIME) {
-            finishCalibration();
+            statusEl.textContent =
+                "キャリブレーション① 両目を開けて正面を見てください（残り" +
+                Math.max(remain, 0) + "秒）";
+
+            if (now - calibrationStart >= CALIBRATION_TIME) {
+                calibrationStage = "mouth";
+                calibrationStart = now;
+                chime(523, 659);
+            }
+
+        } else {
+
+            // 2段階目：口を大きく開ける（その人の最大の口の開きを測る）
+            samples.mouth.push(calculateMAR(face));
+
+            const remain = Math.ceil((MOUTH_CAL_TIME - (now - calibrationStart)) / 1000);
+
+            statusEl.textContent =
+                "キャリブレーション② 口を大きく「あー」と開けてください（残り" +
+                Math.max(remain, 0) + "秒）";
+
+            if (now - calibrationStart >= MOUTH_CAL_TIME) {
+                finishCalibration();
+            }
         }
 
         return;
@@ -2069,11 +2210,11 @@ function onResults(faceResult, handResult, now) {
     earText.textContent =
         "目の開き具合 右 " + Math.round(openR * 100) + "% / 左 " +
         Math.round(openL * 100) + "%（" +
-        Math.round(settings.sensitivity * 100) + "%未満で閉じている判定）";
+        Math.round(settings.sensitivity * 100) + "%以下で閉じている判定）";
 
     mouthText.textContent =
         "口の開き具合 " + mouth.toFixed(2) +
-        "（" + settings.yawnOpen.toFixed(2) + "以上が" +
+        "（" + yawnThreshold().toFixed(2) + "以上が" +
         settings.yawnTime.toFixed(1) + "秒続くとあくび）";
 
 
@@ -2098,14 +2239,18 @@ function onResults(faceResult, handResult, now) {
     if (mission) {
         updateMission({
             handUp: missionHandUp,
-            closed: openR < settings.sensitivity && openL < settings.sensitivity,
+            closed: openR <= settings.sensitivity && openL <= settings.sensitivity,
             mouth: mouth
         }, now);
     }
 
-    // 眠気メーター（あくび中は目が細くなるので測らない）
+    // PERCLOS・長い瞬目（あくび中は目が細くなるので測らない）
+    // まばたきの長さが平均で縮まないよう、平滑化する前のフレームごとの値で判定する
     if (!yawning) {
-        recordMeter(eyeState === "closed", now);
+        const rawClosed =
+            rightEAR / (openRight || DEFAULT_OPEN_EAR) <= settings.sensitivity &&
+            leftEAR / (openLeft || DEFAULT_OPEN_EAR) <= settings.sensitivity;
+        recordMeter(rawClosed, now);
     } else {
         blinkStart = null;
         meterLastT = now;
@@ -2178,8 +2323,8 @@ function handleFaceLost(now) {
 
 function handleEyes(openR, openL, now) {
 
-    const rightClosed = openR < settings.sensitivity;
-    const leftClosed = openL < settings.sensitivity;
+    const rightClosed = openR <= settings.sensitivity;
+    const leftClosed = openL <= settings.sensitivity;
 
     // ウインク（片目だけ閉じている）
     const winking =
@@ -2240,7 +2385,7 @@ function handleYawn(mouth, now) {
 
     if (!settings.yawnEnabled) return false;
 
-    if (mouth >= settings.yawnOpen) {
+    if (mouth >= yawnThreshold()) {
 
         if (yawnStart === null) {
             yawnStart = now;
@@ -2262,7 +2407,7 @@ function handleYawn(mouth, now) {
     }
 
     // 口が閉じたら次のあくびを数えられるようにする
-    if (mouth < settings.yawnOpen * YAWN_RECOVER) {
+    if (mouth < yawnThreshold() * YAWN_RECOVER) {
         yawnStart = null;
         yawnCounted = false;
         return false;
@@ -2298,6 +2443,11 @@ function setAlert(key, on) {
         if (key === "drowsy" && session) {
             session.cur.drowsy++;
             session.drowsyRaw++;
+            session.drowsyStarts.push(Date.now() - session.start);
+        }
+
+        if (key === "drowsy") {
+            drowsyAlarm = true;
         }
 
         if (ALERTS[key].countId) {
@@ -2354,6 +2504,33 @@ function countUp(key) {
     return true;
 }
 
+// 居眠りの警告が止まった（起きた）ときに呼ぶ
+function recordWake() {
+
+    if (!session) return;
+
+    const t = Date.now() - session.start;
+    session.wakes.push(t);
+    session.events.push({ t: t, type: "wake" });
+
+    addLog("⏰ 警告が止まりました（起きた）");
+    notify("wake", { t: Math.round(t / 1000) });
+
+}
+
+// 起きてから次に居眠りするまでの時間（覚醒持続時間）を計算する
+// 次の居眠りがないまま終わったものは、終了までの時間を「以上」として残す
+function awakeDurations(s, endMs) {
+
+    return s.wakes.map(w => {
+        const next = s.drowsyStarts.find(d => d > w);
+        return next !== undefined
+            ? { sec: Math.round((next - w) / 1000), censored: false }
+            : { sec: Math.round((endMs - w) / 1000), censored: true };
+    });
+
+}
+
 function updateAlertView() {
 
     if (activeAlerts.size > 0) {
@@ -2379,6 +2556,14 @@ function updateAlertView() {
         if (beepTimer) {
             clearInterval(beepTimer);
             beepTimer = null;
+        }
+
+        // 居眠りの警告音が止まった＝起きた時刻として記録する
+        if (drowsyAlarm) {
+            drowsyAlarm = false;
+            if (!suppressWake && detecting) {
+                recordWake();
+            }
         }
 
     }
@@ -2571,11 +2756,19 @@ function updateProgress() {
 
 
 // ============================
-// 眠気メーター
+// PERCLOS・長い瞬目
 // ============================
 
 // 1フレーム分の目の状態を記録する
 function recordMeter(closed, now) {
+
+    // 長い瞬目の基準：測定開始から1分たち、まばたきが5回以上あれば平均を確定する
+    if (blinkBase.start === null) blinkBase.start = now;
+    if (blinkBase.mean === null && now - blinkBase.start >= BASELINE_MS && blinkBase.n >= BASELINE_MIN_BLINKS) {
+        blinkBase.mean = blinkBase.sum / blinkBase.n;
+        if (session) session.blinkBaseMs = Math.round(blinkBase.mean);
+        addLog("👁️ まばたきの基準を記録しました（平均 " + Math.round(blinkBase.mean) + "ms）");
+    }
 
     // 前のフレームからの経過時間（間が空いたときは最大0.2秒として扱う）
     const dt = meterLastT === null ? 0 : Math.min(now - meterLastT, 200);
@@ -2609,12 +2802,24 @@ function recordMeter(closed, now) {
         const length = now - blinkStart;
         blinkStart = null;
 
-        // 居眠り判定より短く、ふつうのまばたきより長いもの
-        if (length >= SLOW_BLINK_MIN && length < settings.closedTime * 1000) {
-            slowBlinks.push(now);
-            if (session) {
-                session.slowBlinks++;
-                session.cur.slowBlinks++;
+        // 居眠り判定より短いものをまばたきとして扱う
+        // （1フレームだけの閉眼は検出のゆらぎとして除く）
+        if (length >= BLINK_MIN_MS && length < settings.closedTime * 1000) {
+
+            if (blinkBase.mean === null) {
+
+                // 測定開始から1分間：覚醒時の平均瞬目持続時間をとる
+                blinkBase.sum += length;
+                blinkBase.n++;
+
+            } else if (length >= blinkBase.mean * LONG_BLINK_RATIO) {
+
+                // 基準より10%以上長いまばたき＝長い瞬目
+                slowBlinks.push(now);
+                if (session) {
+                    session.slowBlinks++;
+                    session.cur.slowBlinks++;
+                }
             }
         }
     }
@@ -2638,24 +2843,8 @@ function updateMeter(now) {
 
     } else {
 
-        const perclos = meterClosedMs / meterTotalMs;
-
-        meterScore = Math.round(
-            50 * Math.min(perclos / PERCLOS_FULL, 1) +
-            25 * Math.min(slowBlinks.length / SLOW_BLINK_FULL, 1) +
-            25 * Math.min(yawnTimes.length / YAWN_FULL, 1)
-        );
-
-        // 一定以上の眠気になったら1回だけ休憩をすすめる
-        if (!meterWarned && meterScore >= METER_WARN) {
-            meterWarned = true;
-            showMessage("😪 眠気が高まっています。少し休憩しましょう", 523, 392);
-            addLog("😪 眠気メーターが" + meterScore + "になりました");
-        }
-
-        if (meterWarned && meterScore < METER_REARM) {
-            meterWarned = false;
-        }
+        // PERCLOS（直近1分、%）
+        meterScore = Math.round(meterClosedMs / meterTotalMs * 100);
     }
 
     // レポート用に1秒ごとに記録
@@ -2678,15 +2867,6 @@ function updateMeter(now) {
     meterViewAt = now;
 
     renderMeter();
-
-}
-
-function meterLevel(score) {
-
-    if (score < 30) return { text: "すっきり", color: "#22c55e" };
-    if (score < 60) return { text: "やや眠い", color: "#eab308" };
-    if (score < 80) return { text: "眠い", color: "#f97316" };
-    return { text: "かなり眠い", color: "#dc2626" };
 
 }
 
@@ -2714,17 +2894,16 @@ function renderMeter() {
         return;
     }
 
-    const level = meterLevel(meterScore);
-
-    levelEl.textContent = meterScore + "　" + level.text;
-    levelEl.style.color = level.color;
+    levelEl.textContent = meterScore + "%";
+    levelEl.style.color = "#1e293b";
     bar.style.width = meterScore + "%";
-    bar.style.background = level.color;
+    bar.style.background = "#2563eb";
 
     detail.textContent =
-        "目を閉じていた割合 " + Math.round(meterClosedMs / meterTotalMs * 100) + "%（1分）／" +
-        "ゆっくりまばたき " + slowBlinks.length + "回（1分）／" +
-        "あくび " + yawnTimes.length + "回（5分）";
+        (blinkBase.mean === null
+            ? "長い瞬目：基準を測定中（開始から1分）"
+            : "長い瞬目 " + slowBlinks.length + "回（1分）") +
+        "／あくび " + yawnTimes.length + "回（5分）";
 
 }
 
@@ -2740,6 +2919,7 @@ function resetMeter() {
     meterScore = null;
     meterWarned = false;
     meterViewAt = 0;
+    blinkBase = { start: null, sum: 0, n: 0, mean: null };
 
 }
 
@@ -2752,8 +2932,8 @@ function startMission(now) {
 
     if (mission) return;
 
-    const types = Object.keys(MISSIONS);
-    const type = types[Math.floor(Math.random() * types.length)];
+    // 起こし方を統一するため、ミッションは「口を大きく開ける」だけにする
+    const type = "mouth";
 
     mission = {
         type: type,
@@ -2811,7 +2991,7 @@ function updateMission(input, now) {
 
         const active = mission.type === "hand"
             ? input.handUp
-            : input.mouth !== null && input.mouth >= settings.yawnOpen;
+            : input.mouth !== null && input.mouth >= yawnThreshold();
 
         if (active) {
 
@@ -2939,7 +3119,7 @@ function takePhoto(drowsyCount) {
 
     // 下の文字
     const time = new Date().toLocaleString("ja-JP");
-    const meter = meterScore === null ? "" : "　眠気メーター " + meterScore;
+    const meter = meterScore === null ? "" : "　PERCLOS " + meterScore + "%";
 
     ctx.fillStyle = "#fff";
     ctx.font = "bold 18px sans-serif";
@@ -3114,11 +3294,11 @@ function drawChart(series, events, length) {
     const svg = el("svg", {
         viewBox: "0 0 " + w + " " + h,
         role: "img",
-        "aria-label": "眠気メーターの推移グラフ"
+        "aria-label": "PERCLOSの推移グラフ"
     });
 
     // 横線（レベルの境目）と目盛り
-    const levels = [[0, ""], [30, "やや眠い"], [60, "眠い"], [80, "かなり眠い"], [100, ""]];
+    const levels = [[0, ""], [25, ""], [50, ""], [75, ""], [100, ""]];
 
     for (const [v, name] of levels) {
 
@@ -3130,7 +3310,7 @@ function drawChart(series, events, length) {
         el("text", {
             x: left - 6, y: y(v) + 4, "text-anchor": "end",
             "font-size": 11, fill: "#64748b"
-        }, svg).textContent = v;
+        }, svg).textContent = v + "%";
 
         if (name) {
             el("text", {
@@ -3223,7 +3403,7 @@ function drawChart(series, events, length) {
         dot.setAttribute("cy", by);
         dot.setAttribute("visibility", "visible");
 
-        tip.textContent = formatDuration(best.t) + "　眠気 " + best.v +
+        tip.textContent = formatDuration(best.t) + "　PERCLOS " + best.v + "%" +
             (near.length > 0 ? "　" + near.join("・") : "");
         tip.style.left = (bx / w * rect.width) + "px";
         tip.style.top = (by / h * rect.height) + "px";
@@ -3307,12 +3487,15 @@ function startSession() {
         aways: 0,
         awayMs: 0,
         slowBlinks: 0,
+        blinkBaseMs: "",
         meterSum: 0,
         meterCount: 0,
         meterMax: 0,
         lastMeterAt: 0,
         lastSeriesAt: 0,
         series: [],
+        drowsyStarts: [],    // 居眠り警告が始まった時刻（開始からのms）
+        wakes: [],           // 警告が止まった＝起きた時刻（開始からのms）
         events: [],
         missions: 0,
         missionMs: 0,
@@ -3372,7 +3555,7 @@ async function togglePip() {
             pw.document.body.classList.add("alert");
         }
 
-        // 状態・残り時間・警告・眠気メーターを小窓へ移す
+        // 状態・残り時間・警告・PERCLOSを小窓へ移す
         // （カメラ映像も移すが、CSSで見えなくしている）
         const els = [
             video, statusEl, $("timeLeft"), warning, eventText,
@@ -3493,6 +3676,19 @@ function checkAutoStop() {
 
 }
 
+function awakeText(list) {
+
+    if (list.length === 0) return "起こされていない";
+
+    const done = list.filter(x => !x.censored);
+    const avg = done.length > 0
+        ? "平均 " + formatDuration(done.reduce((t, x) => t + x.sec, 0) / done.length * 1000)
+        : "次の居眠りなし";
+
+    return avg + "（" + list.map(x => (x.censored ? "≧" : "") + formatDuration(x.sec * 1000)).join("・") + "）";
+
+}
+
 function showReport() {
 
     if (!session) return;
@@ -3508,14 +3704,10 @@ function showReport() {
     // ひとこと
     let comment;
 
-    if (avg === null) {
-        comment = "測定時間が短かったため、眠気メーターは計算できませんでした。";
-    } else if (drowsy === 0 && avg < 30) {
-        comment = "😊 しっかり集中できていました！";
-    } else if (drowsy <= 1 && avg < 60) {
-        comment = "🙂 ときどき眠そうな様子がありました。";
+    if (drowsy === 0) {
+        comment = "😊 居眠りは検知されませんでした。";
     } else {
-        comment = "😪 かなり眠そうでした。休憩や睡眠をとりましょう。";
+        comment = "😪 居眠りが" + drowsy + "回検知されました。休憩や睡眠をとりましょう。";
     }
 
     const rows = [
@@ -3524,8 +3716,10 @@ function showReport() {
         ["🥱 あくび", yawn + "回"],
         ["🚶 離席", s.aways + "回（合計 " + formatDuration(s.awayMs) + "）"],
         ["✋ 挙手", s.raises + "回"],
-        ["😪 眠気メーター", avg === null ? "---" : "平均 " + avg + "／最高 " + s.meterMax],
-        ["👁️ ゆっくりまばたき", s.slowBlinks + "回"],
+        ["👁️ 目を閉じていた割合（PERCLOS）", avg === null ? "---" : "平均 " + avg + "%／最大 " + s.meterMax + "%"],
+        ["👁️ 長い瞬目", s.blinkBaseMs === "" ? "基準が測れませんでした"
+            : s.slowBlinks + "回（基準 " + s.blinkBaseMs + "ms）"],
+        ["⏰ 起きていられた時間", awakeText(awakeDurations(s, length))],
         ["📸 居眠り写真", s.photos + "枚"],
         ["🔔 起こしミッション", s.missions === 0 ? "0回"
             : s.missions + "回（平均 " + formatDuration(s.missionMs / s.missions) + "でクリア）"]
@@ -3594,7 +3788,6 @@ function flushMinute(s, now, final = false) {
         s.minutes.push({
             min: s.minutes.length + 1,
             sec: sec,
-            meter: c.meterN > 0 ? Math.round(c.meterSum / c.meterN) : "",
             perclos: c.measuredMs > 0 ? Math.round(c.closedMs / c.measuredMs * 1000) / 10 : "",
             measuredSec: Math.round(c.measuredMs / 1000),
             slowBlinks: c.slowBlinks,
@@ -3618,8 +3811,12 @@ function buildPayload(s, length, drowsy, yawn, avg) {
         durationSec: Math.round(length / 1000),
         mode: urlMode || "",
         device: /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? "スマホ" : "PC",
-        pre: { kss: s.research.kss, sleep: s.research.sleep },
-        post: { kss: "" },
+        pre: {
+            kss: s.research.kss, vas: s.research.vas, sleep: s.research.sleep,
+            wake: s.research.wake, nap: s.research.nap, caffeine: s.research.caffeine, meal: s.research.meal,
+            chrono: s.research.chrono
+        },
+        post: { kss: "", vas: "" },
         summary: {
             drowsy: s.drowsyRaw,
             drowsyCounted: drowsy,
@@ -3631,6 +3828,7 @@ function buildPayload(s, length, drowsy, yawn, avg) {
             meterAvg: avg === null ? "" : avg,
             meterMax: avg === null ? "" : s.meterMax,
             slowBlinks: s.slowBlinks,
+            blinkBaseMs: s.blinkBaseMs,
             missions: s.missions,
             missionAvgSec: s.missions > 0 ? Math.round(s.missionMs / s.missions / 1000) : "",
             photos: s.photos
@@ -3642,8 +3840,18 @@ function buildPayload(s, length, drowsy, yawn, avg) {
             yawnTime: settings.yawnTime,
             cooldown: settings.cooldown,
             plannedMin: autoStopMinutes,
+            cond: researchCond,
             mission: settings.missionEnabled ? 1 : 0
         },
+        awake: (() => {
+            const list = awakeDurations(s, length);
+            const done = list.filter(x => !x.censored);
+            return {
+                count: list.length,
+                avgSec: done.length > 0 ? Math.round(done.reduce((t, x) => t + x.sec, 0) / done.length) : "",
+                list: list.map(x => (x.censored ? ">=" : "") + x.sec).join(",")
+            };
+        })(),
         minutes: s.minutes,
         events: s.events.map(ev => ({ t: Math.round(ev.t / 1000), type: ev.type }))
     };
@@ -3667,13 +3875,38 @@ function kssOptions(name) {
 
     let html = '<div class="kss">';
 
-    // 5択で表示する（記録する値はKSSと同じ 1・3・5・7・9）
-    for (const i of [1, 3, 5, 7, 9]) {
-        html += '<label><input type="radio" name="' + name + '" value="' + i + '">' + KSS_LABELS[i] + '</label>';
+    // KSS-J：1〜9の9段階（説明は奇数だけ）
+    for (let i = 1; i <= 9; i++) {
+        html += '<label><input type="radio" name="' + name + '" value="' + i + '"><b>' + i + '</b>' +
+            (KSS_LABELS[i] ? '<span>' + KSS_LABELS[i] + '</span>' : '') + '</label>';
     }
 
     return html + "</div>";
 
+}
+
+// 眠気のVAS（Visual Analogue Scale）
+// 左端「まったく眠くない」〜右端「とても眠い」の線の上で答えてもらい、0〜100で記録する
+// 数字は見せない（線の位置だけで答えてもらう）
+function vasInput(name) {
+
+    return '<div class="vas-wrap">' +
+        '<div class="vas-row">' +
+        '<span class="vas-end">まったく<br>眠くない</span>' +
+        '<input type="range" id="' + name + '" class="vas untouched" min="0" max="100" step="1" value="50" ' +
+        'aria-label="眠気（左：まったく眠くない、右：とても眠い）" ' +
+        'oninput="this.classList.remove(\'untouched\')" onpointerdown="this.classList.remove(\'untouched\')">' +
+        '<span class="vas-end">とても<br>眠い</span>' +
+        '</div>' +
+        '</div>';
+
+}
+
+// まだ線に触れていなければ null を返す
+function vasValue(name) {
+    const el = $(name);
+    if (!el || el.classList.contains("untouched")) return null;
+    return Number(el.value);
 }
 
 function loadResearchValue(key) {
@@ -3701,7 +3934,7 @@ function openConsent() {
         '<h2>🔬 研究へのご協力のお願い</h2>' +
         '<p>このページは、居眠り検知の研究のためのものです。検知の結果を研究チームのGoogleスプレッドシートに自動で送信します。</p>' +
         '<ul>' +
-        '<li><b>送信するもの</b>：アンケートの答え、居眠り・あくびなどの回数、眠気メーターの数値、使用時間、自動でつけられる番号（同じ端末のデータをまとめるためのもので、名前とは結びつきません）</li>' +
+        '<li><b>送信するもの</b>：アンケートの答え、居眠り・あくびなどの回数、目を閉じていた割合（PERCLOS）・まばたきの数値、使用時間、自動でつけられる番号（同じ端末のデータをまとめるためのもので、名前とは結びつきません）</li>' +
         '<li><b>送信しないもの</b>：カメラの映像、写真、名前</li>' +
         '<li>参加は自由です。いつでも「検知停止」を押してやめられます</li>' +
         '<li>集めたデータは、この研究の目的以外には使いません</li>' +
@@ -3756,15 +3989,25 @@ function getParticipantId() {
 function openPreSurvey() {
 
     openModal(
-        '<h2>開始前のアンケート（2問）</h2>' +
-        '<p class="q">① 今どれくらい眠いですか？</p>' +
+        '<h2>開始前のアンケート（8問）</h2>' +
+        '<p>あなたの番号：<b>' + getParticipantId() + '</b></p>' +
+        '<p class="q">① あなたの眠気の状態をもっともよく表した数字を選んでください</p>' +
         kssOptions("preKss") +
-        '<p class="q">② 昨夜の睡眠時間</p>' +
-        '<select id="preSleep">' +
-        '<option value="">選んでください</option>' +
-        '<option>4時間未満</option><option>4〜5時間</option><option>5〜6時間</option>' +
-        '<option>6〜7時間</option><option>7〜8時間</option><option>8時間以上</option>' +
-        '</select>' +
+        '<p class="q">② 眠いですか？　線の上の、今の眠気に当てはまるところをタップしてください</p>' +
+        vasInput("preVas") +
+        '<p class="q">③ 昨夜、実際に眠っていた時間（寝床にいた時間ではありません）</p>' +
+        '<p><input type="number" id="preSleep" min="0" max="24" step="0.5" inputmode="decimal" style="width:6em"> 時間（30分単位で）</p>' +
+        '<p class="q">④ 今朝（昨日の朝）起きた時刻</p>' +
+        '<p><input type="time" id="preWake"></p>' +
+        '<p class="q">⑤ 今日（起きてから今まで）昼寝をしましたか</p>' +
+        '<p><label><input type="radio" name="preNap" value="はい"> はい</label>　<label><input type="radio" name="preNap" value="いいえ"> いいえ</label></p>' +
+        '<p class="q">⑥ 夕方（17時）以降に、コーヒー・お茶・エナジードリンク・コーラなどカフェインの入った飲み物をとりましたか</p>' +
+        '<p><label><input type="radio" name="preCaffeine" value="はい"> はい</label>　<label><input type="radio" name="preCaffeine" value="いいえ"> いいえ</label></p>' +
+        '<p class="q">⑦ 最後に食事をした時刻</p>' +
+        '<p><input type="time" id="preMeal"></p>' +
+        '<p class="q">⑧ “朝型”か“夜型”かと尋ねられたら、あなたは次のうちどれにあてはまりますか</p>' +
+        '<p>' + ['明らかに“朝型”', '“夜型”というよりむしろ“朝型”', '“朝型”というよりむしろ“夜型”', '明らかに“夜型”']
+            .map(t => '<label style="display:block"><input type="radio" name="preChrono" value="' + t + '"> ' + t + '</label>').join('') + '</p>' +
         '<p id="modalError" class="modal-error"></p>' +
         '<div class="modal-buttons">' +
         '<button onclick="submitPreSurvey()">回答して検知開始</button>' +
@@ -3777,14 +4020,26 @@ function openPreSurvey() {
 function submitPreSurvey() {
 
     const kss = document.querySelector('input[name="preKss"]:checked');
-    const sleep = $("preSleep").value;
+    const vas = vasValue("preVas");
+    const sleepText = $("preSleep").value;
+    const sleep = Number(sleepText);
 
-    if (!kss || !sleep) {
-        $("modalError").textContent = "両方の質問に答えてください";
+    const wake = $("preWake").value;
+    const nap = document.querySelector('input[name="preNap"]:checked');
+    const caffeine = document.querySelector('input[name="preCaffeine"]:checked');
+    const meal = $("preMeal").value;
+    const chrono = document.querySelector('input[name="preChrono"]:checked');
+
+    if (!kss || vas === null || sleepText === "" || !(sleep >= 0 && sleep <= 24) ||
+        !wake || !nap || !caffeine || !meal || !chrono) {
+        $("modalError").textContent = "すべての質問に答えてください（②は線の上をタップ）";
         return;
     }
 
-    research.pre = { participant: getParticipantId(), kss: Number(kss.value), sleep: sleep };
+    research.pre = {
+        participant: getParticipantId(), kss: Number(kss.value), vas: vas, sleep: sleep,
+        wake: wake, nap: nap.value, caffeine: caffeine.value, meal: meal, chrono: chrono.value
+    };
 
     closeModal();
     startDetection();
@@ -3828,9 +4083,11 @@ function openPostSurvey() {
     if (!research.payload) return;
 
     openModal(
-        '<h2>終了後のアンケート（1問）</h2>' +
-        '<p class="q">今どれくらい眠いですか？</p>' +
+        '<h2>終了後のアンケート（2問）</h2>' +
+        '<p class="q">① あなたの眠気の状態をもっともよく表した数字を選んでください</p>' +
         kssOptions("postKss") +
+        '<p class="q">② 眠いですか？　線の上の、今の眠気に当てはまるところをタップしてください</p>' +
+        vasInput("postVas") +
         '<p id="modalError" class="modal-error"></p>' +
         '<div class="modal-buttons">' +
         '<button onclick="submitPostSurvey(false)">回答して送信</button>' +
@@ -3843,13 +4100,15 @@ function openPostSurvey() {
 function submitPostSurvey(skip) {
 
     const kss = document.querySelector('input[name="postKss"]:checked');
+    const vas = vasValue("postVas");
 
-    if (!skip && !kss) {
-        $("modalError").textContent = "1つ選んでください";
+    if (!skip && (!kss || vas === null)) {
+        $("modalError").textContent = "両方の質問に答えてください（②は線の上をタップ）";
         return;
     }
 
     research.payload.post.kss = kss && !skip ? Number(kss.value) : "";
+    research.payload.post.vas = vas !== null && !skip ? vas : "";
 
     closeModal();
     sendResearch(research.payload);
@@ -4049,7 +4308,11 @@ function beep() {
         navigator.vibrate(400);
     }
 
-    playTone(880, 0, 0.5, 0.6);
+    // 上昇半音階（鉄道総研 星野らの研究で有望とされた警報音）
+    // A5（880Hz）から半音ずつ8音上がる。1音0.1秒で、0.8秒で1回分
+    for (let i = 0; i < 8; i++) {
+        playTone(880 * Math.pow(2, i / 12), i * 0.1, 0.09, 0.6);
+    }
 
 }
 
