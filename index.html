@@ -783,8 +783,8 @@ body.pip #meterDetail {
 <div id="researchBanner" class="research-banner" hidden>
     ⚠ 研究にご協力いただく方へ<br>
     講義動画のタブへは、<u>必ず小窓モードで移動してください。</u><br>
-    <span class="big">測定が終わるまで、小窓は絶対に閉じないでください。</span><br>
-    <small>小窓を閉じて別のタブを見ている間は、測定が止まってしまいます。</small>
+    <span class="big">測定が終わるまで、小窓モードは絶対に終了しないでください。</span><br>
+    <small>小窓モードを終了して別のタブを見ている間は、測定が止まってしまいます。</small>
 </div>
 
 <div id="urlBanner" hidden></div>
@@ -792,7 +792,7 @@ body.pip #meterDetail {
 <div class="buttons">
     <button id="startButton" onclick="toggleDetection()">検知開始</button>
     <button id="calibrateButton" class="secondary" onclick="startCalibration()" disabled>再キャリブレーション</button>
-    <button id="pipButton" class="secondary" onclick="togglePip()" disabled>小窓で表示</button>
+    <button id="pipButton" class="secondary" onclick="togglePip()" disabled>小窓モード</button>
 </div>
 
 <div id="report" class="panel" hidden>
@@ -962,7 +962,7 @@ body.pip #meterDetail {
     ・起こしミッションがオンのときは、居眠り警告が鳴ったあと「口を大きく開けて1秒」をクリアするまで音が止まりません。<br>
     ・キャリブレーションは、①両目を開けて正面を見る（3秒）、②目を閉じる（5秒）、③確認のためもう一度目を閉じる（5秒）、④口を大きく「あー」と開ける（4秒）の順に行います。<br>
     ・「検知停止」を押すと、今回のレポートと眠気の推移グラフが表示されます。<br>
-    ・PCのEdge・Chromeでは「小窓で表示」を押すと、検知の画面が常に手前に出る小さな窓になり、ほかのタブやアプリを使いながら測定を続けられます。<br>
+    ・PCのEdge・Chromeでは「小窓モード」を押すと、検知の画面が常に手前に出る小さな窓になり、ほかのタブやアプリを使いながら測定を続けられます。<br>
     ・URLの後ろに設定を付けると、その設定で開けます（例：?mode=class、?vol=0、?mission=0）。<br>
     ・片目だけを1秒つぶる（ウインク）と挙手、もう一度ウインクすると手を下ろします。<br>
     ・頭より高く手を挙げて1秒キープしても挙手できます。手を下ろして1秒たつと解除されます。<br>
@@ -1241,7 +1241,7 @@ let frameWin = null;         // 検出ループを回しているウィンドウ
 // 使い方：URLの後ろに ?research=1 を付ける
 // ============================
 
-const APP_VERSION = "2026-12-13m";
+const APP_VERSION = "2026-12-13n";
 
 // Google Apps Script の「ウェブアプリのURL」をここに貼る
 // （URLの ?collect=... でも指定できる）
@@ -2045,9 +2045,9 @@ document.addEventListener("visibilitychange", () => {
             // 研究モード：小窓を開き直してもらう（ボタンを押す操作が必要なため）
             if (usePipForResearch()) {
                 openModal(
-                    '<h2>小窓を開き直してください</h2>' +
-                    '<p>小窓が閉じていたため、ほかのタブを見ている間は測定が止まっていました。下のボタンを押して小窓を開き直してから、講義動画のタブに戻ってください。</p>' +
-                    '<div class="modal-buttons"><button onclick="closeModal(); togglePip();">小窓を開く</button></div>'
+                    '<h2>小窓モードに戻してください</h2>' +
+                    '<p>小窓モードが終了していたため、ほかのタブを見ている間は測定が止まっていました。下のボタンを押して小窓モードに戻してから、講義動画のタブに戻ってください。</p>' +
+                    '<div class="modal-buttons"><button onclick="closeModal(); togglePip();">小窓モードにする</button></div>'
                 );
             }
         }
@@ -2194,12 +2194,12 @@ function startCalibration() {
         '</ol>' +
         '<p>それぞれの段階は、音声の案内が終わってから数え始めます。うまく測れなかったときは、その段階をもう一度行います。顔が画面に映るようにしてから始めてください。</p>' +
         (usePipForResearch()
-            ? '<p><b>「小窓で始める」を押すと、検知の画面が小さな窓になり、いつも手前に表示されます。</b>キャリブレーションが終わったら、講義動画を別のタブで開いてください。小窓は最後まで閉じないでください。</p>'
+            ? '<p><b>「小窓モードで始める」を押すと、検知の画面が小さな窓になり、いつも手前に表示されます。</b>キャリブレーションが終わったら、講義動画を別のタブで開いてください。小窓モードは最後まで終了しないでください。</p>'
             : research.enabled
-                ? '<p><b>このブラウザは小窓に対応していません。</b>測定中にほかのタブやアプリに切り替えると測定が止まります。PCのChromeかEdgeで開き直すのがおすすめです。</p>'
+                ? '<p><b>このブラウザは小窓モードに対応していません。</b>測定中にほかのタブやアプリに切り替えると測定が止まります。PCのChromeかEdgeで開き直すのがおすすめです。</p>'
                 : '') +
         '<div class="modal-buttons"><button onclick="beginCalibration()">' +
-        (usePipForResearch() ? '小窓で始める' : '始める') + '</button></div>'
+        (usePipForResearch() ? '小窓モードで始める' : '始める') + '</button></div>'
     );
 
 }
@@ -2359,14 +2359,14 @@ function finishCalibration() {
     say((eyeOk && mouthOk
         ? "キャリブレーションが終わりました。測定を始めます。"
         : "キャリブレーションが終わりました。一部うまく測れませんでしたが、測定を始めます。") +
-        (research.enabled && pipWindow ? "小窓を閉じずに、講義動画のタブを開いてください" : ""));
+        (research.enabled && pipWindow ? "小窓モードのまま、講義動画のタブを開いてください" : ""));
 
     // 研究モードで小窓になっていないとき：別のタブに行く前に小窓にしてもらう
     if (usePipForResearch() && !pipWindow) {
         openModal(
-            '<h2>別のタブに行く前に、小窓にしてください</h2>' +
-            '<p>小窓にしないまま講義動画のタブに移ると、その間は測定が止まります。下のボタンを押して小窓にしてから、講義動画のタブを開いてください。</p>' +
-            '<div class="modal-buttons"><button onclick="closeModal(); togglePip();">小窓にする</button></div>'
+            '<h2>別のタブに行く前に、小窓モードにしてください</h2>' +
+            '<p>小窓モードにしないまま講義動画のタブに移ると、その間は測定が止まります。下のボタンを押して小窓モードにしてから、講義動画のタブを開いてください。</p>' +
+            '<div class="modal-buttons"><button onclick="closeModal(); togglePip();">小窓モードにする</button></div>'
         );
     }
 
@@ -3909,14 +3909,14 @@ async function togglePip() {
             pw.document.head.appendChild(st.cloneNode(true));
         });
 
-        pw.document.title = "居眠り検知（小窓）";
+        pw.document.title = "居眠り検知（小窓モード）";
         pw.document.body.classList.add("pip");
 
         // 研究モード：小窓の中にも「閉じないで」を出しておく
         if (research.enabled) {
             const note = pw.document.createElement("div");
             note.className = "pip-note";
-            note.textContent = "⚠ 測定中です。この小窓は閉じないでください";
+            note.textContent = "⚠ 測定中です。小窓モードを終了しないでください";
             pw.document.body.appendChild(note);
         }
 
@@ -3942,7 +3942,7 @@ async function togglePip() {
 
         video.play().catch(() => {});
 
-        $("pipButton").textContent = "小窓を閉じる";
+        $("pipButton").textContent = "小窓モードを終了";
 
         pw.addEventListener("pagehide", onPipClose, { once: true });
 
@@ -3951,7 +3951,7 @@ async function togglePip() {
     } catch (e) {
 
         console.warn(e);
-        showMessage("小窓を開けませんでした");
+        showMessage("小窓モードにできませんでした");
 
     }
 
@@ -3972,9 +3972,9 @@ function onPipClose() {
 
     video.play().catch(() => {});
 
-    document.getElementById("pipButton").textContent = "小窓で表示";
+    document.getElementById("pipButton").textContent = "小窓モード";
 
-    addLog("🪟 小窓を閉じました");
+    addLog("🪟 小窓モードを終了しました");
 
     // 研究モードで測定中に小窓が閉じられたら、音声ですぐ知らせる（別のタブを見ていても聞こえる）
     if (research.enabled && detecting && !calibrating) {
@@ -3982,14 +3982,14 @@ function onPipClose() {
             session.events.push({ t: Date.now() - session.start, type: "pipClosed" });
         }
         chime(880, 660);
-        say("小窓が閉じられました。測定のタブに戻って、小窓を開き直してください");
+        say("小窓モードが終了しました。測定のタブに戻って、小窓モードに戻してください");
 
         // 元のタブを見ているときは、すぐに開き直すボタンを出す
         if (document.visibilityState === "visible") {
             openModal(
-                '<h2>小窓が閉じられました</h2>' +
-                '<p>測定はまだ続いています。下のボタンを押して小窓を開き直してから、講義動画のタブに戻ってください。</p>' +
-                '<div class="modal-buttons"><button onclick="closeModal(); togglePip();">小窓を開く</button></div>'
+                '<h2>小窓モードが終了しました</h2>' +
+                '<p>測定はまだ続いています。下のボタンを押して小窓モードに戻してから、講義動画のタブに戻ってください。</p>' +
+                '<div class="modal-buttons"><button onclick="closeModal(); togglePip();">小窓モードにする</button></div>'
             );
         }
     }
