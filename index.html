@@ -1197,7 +1197,7 @@ let frameWin = null;         // 検出ループを回しているウィンドウ
 // 使い方：URLの後ろに ?research=1 を付ける
 // ============================
 
-const APP_VERSION = "2026-12-13j";
+const APP_VERSION = "2026-12-13k";
 
 // Google Apps Script の「ウェブアプリのURL」をここに貼る
 // （URLの ?collect=... でも指定できる）
@@ -2311,9 +2311,19 @@ function finishCalibration() {
         "／口：" + (mouthOk ? "OK" : "×") + "）");
 
     chime(784, 1047);
-    say(eyeOk && mouthOk
-        ? "キャリブレーションが終わりました。測定を始めます"
-        : "キャリブレーションが終わりました。一部うまく測れませんでしたが、測定を始めます");
+    say((eyeOk && mouthOk
+        ? "キャリブレーションが終わりました。測定を始めます。"
+        : "キャリブレーションが終わりました。一部うまく測れませんでしたが、測定を始めます。") +
+        (research.enabled && pipWindow ? "小窓を閉じずに、講義動画のタブを開いてください" : ""));
+
+    // 研究モードで小窓になっていないとき：別のタブに行く前に小窓にしてもらう
+    if (usePipForResearch() && !pipWindow) {
+        openModal(
+            '<h2>別のタブに行く前に、小窓にしてください</h2>' +
+            '<p>小窓にしないまま講義動画のタブに移ると、その間は測定が止まります。下のボタンを押して小窓にしてから、講義動画のタブを開いてください。</p>' +
+            '<div class="modal-buttons"><button onclick="closeModal(); togglePip();">小窓にする</button></div>'
+        );
+    }
 
     // 最初のキャリブレーションが終わったときに測定を始める（自動終了の時間もここから数える）
     if (pendingSession) {
