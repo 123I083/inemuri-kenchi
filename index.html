@@ -1197,7 +1197,7 @@ let frameWin = null;         // 検出ループを回しているウィンドウ
 // 使い方：URLの後ろに ?research=1 を付ける
 // ============================
 
-const APP_VERSION = "2026-12-13h";
+const APP_VERSION = "2026-12-13i";
 
 // Google Apps Script の「ウェブアプリのURL」をここに貼る
 // （URLの ?collect=... でも指定できる）
@@ -2674,6 +2674,7 @@ function setAlert(key, on) {
             session.cur.drowsy++;
             session.drowsyRaw++;
             session.drowsyStarts.push(Date.now() - session.start);
+            session.closeStarts.push(Math.max(0, Date.now() - session.start - settings.closedTime * 1000));
         }
 
         if (key === "drowsy") {
@@ -2692,6 +2693,13 @@ function setAlert(key, on) {
     } else {
 
         activeAlerts.delete(key);
+
+        // 居眠りの判定が解けた＝目を開けた時刻（条件A・Bとも同じ定義で記録）
+        if (key === "drowsy" && session && !suppressWake && detecting) {
+            const t = Date.now() - session.start;
+            session.reopens.push(t);
+            session.events.push({ t: t, type: "reopen" });
+        }
 
     }
 
@@ -2750,24 +2758,26 @@ function recordWake() {
 
 // 起きてから次に居眠りするまでの時間（覚醒持続時間）を計算する
 // 次の居眠りがないまま終わったものは、終了までの時間を「以上」として残す
-// 居眠りしていた時間：居眠りと判定されてから起きる（警告が止まる／条件Aでは目を開ける）まで
-// 起きないまま終わったものは、終了までの時間とする
+// 居眠りしていた時間：目を閉じ始めてから、目を開けるまで（条件A・Bで同じ定義）
+// 目を開けないまま終わったものは、終了までの時間とする
 function drowsySpans(s, endMs) {
 
-    return s.drowsyStarts.map(d => {
-        const w = s.wakes.find(x => x >= d);
-        return Math.round(((w !== undefined ? w : endMs) - d) / 1000);
+    return s.closeStarts.map((c, i) => {
+        const r = s.reopens.find(x => x >= s.drowsyStarts[i]);
+        return Math.round(((r !== undefined ? r : endMs) - c) / 1000);
     });
 
 }
 
+// 目を再び開けてから、次に居眠りになる閉眼を始めるまでの時間（条件A・Bで同じ定義）
+// 次の居眠りがないまま終わったものは、終了までの時間を「以上」として残す
 function awakeDurations(s, endMs) {
 
-    return s.wakes.map(w => {
-        const next = s.drowsyStarts.find(d => d > w);
+    return s.reopens.map(r => {
+        const next = s.closeStarts.find(c => c >= r);
         return next !== undefined
-            ? { sec: Math.round((next - w) / 1000), censored: false }
-            : { sec: Math.round((endMs - w) / 1000), censored: true };
+            ? { sec: Math.round((next - r) / 1000), censored: false }
+            : { sec: Math.round((endMs - r) / 1000), censored: true };
     });
 
 }
@@ -3746,7 +3756,9 @@ function startSession() {
         lastMeterAt: 0,
         lastSeriesAt: 0,
         series: [],
-        drowsyStarts: [],    // 居眠り警告が始まった時刻（開始からのms）
+        drowsyStarts: [],    // 居眠りと判定された時刻（開始からのms。目を閉じ始めたのはこの closedTime 秒前）
+        closeStarts: [],     // 居眠りになった閉眼の、閉じ始めた時刻（開始からのms）
+        reopens: [],         // 居眠りのあと、目を開けた時刻（開始からのms）
         wakes: [],           // 警告が止まった＝起きた時刻（開始からのms）
         events: [],
         missions: 0,
@@ -3930,7 +3942,7 @@ function checkAutoStop() {
 
 function awakeText(list) {
 
-    if (list.length === 0) return "起こされていない";
+    if (list.length === 0) return "居眠りなし";
 
     const done = list.filter(x => !x.censored);
     const avg = done.length > 0
@@ -3971,7 +3983,7 @@ function showReport() {
         ["👁️ 長い瞬目", s.blinkBaseMs === "" ? "基準が測れませんでした"
             : s.slowBlinks + "回（基準 " + s.blinkBaseMs + "ms）"],
         ["😴 居眠りしていた時間", (() => { const l = drowsySpans(s, length); return l.length === 0 ? "0秒" : "合計 " + formatDuration(l.reduce((t, x) => t + x, 0) * 1000) + "（" + l.length + "回）"; })()],
-        ["⏰ 起きていられた時間", silentMode() ? "―（警告なしの条件）" : awakeText(awakeDurations(s, length))],
+        ["⏰ 目を開けてから再び閉じるまで", awakeText(awakeDurations(s, length))],
         ["📸 居眠り写真", s.photos + "枚"],
         ["🔔 起こしミッション", s.missions === 0 ? "0回"
             : s.missions + "回（平均 " + formatDuration(s.missionMs / s.missions) + "でクリア）"]
