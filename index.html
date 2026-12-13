@@ -2418,7 +2418,12 @@ function onResults(faceResult, handResult, now) {
     earText.textContent =
         "目の開き具合 右 " + Math.round(openR * 100) + "% / 左 " +
         Math.round(openL * 100) + "%（" +
-        Math.round(settings.sensitivity * 100) + "%以下で閉じている判定）";
+        (closedRight !== null
+            ? "キャリブレーションで測った あなたの閉眼＝0%・開眼＝100%。"
+            : openRight !== null
+                ? "キャリブレーションで測った あなたの開眼＝100%（閉眼は測れず）。"
+                : "キャリブレーション前のため標準の値。") +
+        Math.round(settings.sensitivity * 100) + "%以下（80%以上閉じた状態）で閉じている判定）";
 
     mouthText.textContent =
         "口の開き具合 " + mouth.toFixed(2) +
