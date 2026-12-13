@@ -351,6 +351,43 @@ video {
 
 /* ---------- 小窓モード ---------- */
 
+/* ---------- 研究モードの注意書き ---------- */
+.research-banner {
+    max-width: 640px;
+    box-sizing: border-box;
+    margin: 8px auto 16px;
+    padding: 14px 16px;
+    border: 3px solid #dc2626;
+    border-radius: 12px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-weight: bold;
+    font-size: 17px;
+    line-height: 1.6;
+}
+.research-banner .big {
+    font-size: 21px;
+}
+.research-banner small {
+    font-size: 14px;
+    font-weight: normal;
+    color: #7f1d1d;
+}
+.pip-note {
+    display: none;
+}
+body.pip .pip-note {
+    display: block;
+    margin: 4px 0 0;
+    padding: 4px 6px;
+    border-radius: 6px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 12px;
+    font-weight: bold;
+    text-align: center;
+}
+
 body.pip {
     padding: 8px;
     margin: 0;
@@ -742,6 +779,13 @@ body.pip #meterDetail {
 <div class="container">
 
 <h1>居眠り・挙手検知システム</h1>
+
+<div id="researchBanner" class="research-banner" hidden>
+    ⚠ 研究にご協力いただく方へ<br>
+    講義動画を見るときは、<u>必ず「小窓」のまま</u>別のタブを開いてください。<br>
+    <span class="big">測定が終わるまで、小窓は絶対に閉じないでください。</span><br>
+    <small>小窓を閉じて別のタブを見ている間は、測定が止まってしまいます。</small>
+</div>
 
 <div id="urlBanner" hidden></div>
 
@@ -1197,7 +1241,7 @@ let frameWin = null;         // 検出ループを回しているウィンドウ
 // 使い方：URLの後ろに ?research=1 を付ける
 // ============================
 
-const APP_VERSION = "2026-12-13k";
+const APP_VERSION = "2026-12-13l";
 
 // Google Apps Script の「ウェブアプリのURL」をここに貼る
 // （URLの ?collect=... でも指定できる）
@@ -1242,6 +1286,7 @@ function applyUrlParams() {
         if (/^https:\/\/script\.google\.com\//.test(research.url)) {
             research.enabled = true;
             applied.push("🔬 研究モード");
+            document.getElementById("researchBanner").hidden = false;
         } else {
             applied.push("🔬 研究モード（送信先が未設定のため送信しません）");
         }
@@ -3866,6 +3911,14 @@ async function togglePip() {
 
         pw.document.title = "居眠り検知（小窓）";
         pw.document.body.classList.add("pip");
+
+        // 研究モード：小窓の中にも「閉じないで」を出しておく
+        if (research.enabled) {
+            const note = pw.document.createElement("div");
+            note.className = "pip-note";
+            note.textContent = "⚠ 測定中です。この小窓は閉じないでください";
+            pw.document.body.appendChild(note);
+        }
 
         if (document.body.classList.contains("alert")) {
             pw.document.body.classList.add("alert");
