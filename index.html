@@ -911,14 +911,14 @@ body.pip #meterDetail {
 
 <div class="notice">
     【使い方】<br>
-    ・開始直後の約10秒間はキャリブレーションです。画面の指示と音に合わせて、目を開ける・閉じる・口を開けるを行ってください。<br>
+    ・開始直後に約20秒のキャリブレーションがあります。音声の案内に合わせて、目を開ける・閉じる・もう一度閉じる（確認）・口を開けるを行ってください。うまく測れなかった段階はやり直します。測定時間はキャリブレーションが終わってから数えます。<br>
     ・口を大きく開けた状態が続くと「あくび」として数えます（話しているときの短い口の開きでは数えません）。<br>
     ・PERCLOSは、直近1分間のうち目を80%以上閉じていた時間の割合です。80%は、キャリブレーションで測ったその人の「開けたとき」と「閉じたとき」の間で判定します。<br>
     ・長い瞬目は、測定開始から1分間の平均まばたき時間を基準にし、それより10%以上長いまばたきを数えます。<br>
     ・顔が映らない状態が続くと「離席」として記録します。目を閉じたまま顔が見えなくなった場合は、離席ではなく居眠りとして扱います。<br>
     ・写真の機能がオンのときは、居眠りが3回（設定で変更可）になるたびに、寝顔をスタンプつきの「居眠り証明写真」にします。<br>
     ・起こしミッションがオンのときは、居眠り警告が鳴ったあと「口を大きく開けて1秒」をクリアするまで音が止まりません。<br>
-    ・開始直後のキャリブレーションでは、①両目を開けて正面を見る（3秒）、②目を閉じる（4秒・音が鳴ったら開ける）、③口を大きく「あー」と開ける（3秒）の順に行います。<br>
+    ・キャリブレーションは、①両目を開けて正面を見る（3秒）、②目を閉じる（5秒）、③確認のためもう一度目を閉じる（5秒）、④口を大きく「あー」と開ける（4秒）の順に行います。<br>
     ・「検知停止」を押すと、今回のレポートと眠気の推移グラフが表示されます。<br>
     ・PCのEdge・Chromeでは「小窓で表示」を押すと、検知の画面が常に手前に出る小さな窓になり、ほかのタブやアプリを使いながら測定を続けられます。<br>
     ・URLの後ろに設定を付けると、その設定で開けます（例：?mode=class、?vol=0、?mission=0）。<br>
@@ -1184,7 +1184,7 @@ let frameWin = null;         // 検出ループを回しているウィンドウ
 // 使い方：URLの後ろに ?research=1 を付ける
 // ============================
 
-const APP_VERSION = "2026-12-13c";
+const APP_VERSION = "2026-12-13d";
 
 // Google Apps Script の「ウェブアプリのURL」をここに貼る
 // （URLの ?collect=... でも指定できる）
@@ -1485,14 +1485,14 @@ const handHold = new HoldDetector(HAND_HOLD, HAND_RELEASE);
 // キャリブレーションで測る基準値
 let openRight = null;    // 開眼時のEAR（本人の右目）
 let mouthMax = null;     // キャリブレーションで測った、その人の最大の口の開き（MAR）
-const MOUTH_CAL_TIME = 3000;    // 口を大きく開けてもらう時間（ms）
+const MOUTH_CAL_TIME = 4000;    // 口を大きく開けてもらう時間（ms）
 const DEFAULT_YAWN_MAR = 0.5;   // 口のキャリブレーションができなかったときのしきい値（MAR）
 let calibrationStage = "eyes";  // "eyes"（目を開けて正面）→ "closed"（目を閉じる）→ "mouth"（口を大きく開ける）
 let openLeft = null;     // 同（本人の左目）
 let closedRight = null;  // 閉眼時のEAR（本人の右目）
 let closedLeft = null;   // 同（本人の左目）
-const CLOSED_CAL_TIME = 4000;   // 目を閉じてもらう時間（ms）
-const CLOSED_CAL_SKIP = 1000;   // そのうち、目を閉じ終わるまでの最初の時間は使わない（ms）
+const CLOSED_CAL_TIME = 5000;   // 目を閉じてもらう時間（ms）
+const CLOSED_CAL_SKIP = 2000;   // そのうち、案内を聞いて目を閉じ終わるまでの最初の時間は使わない（ms）
 
 let calibrating = false;
 let calibrationStart = null;
@@ -1800,7 +1800,9 @@ async function startDetection() {
         detecting = true;
         lastVideoTime = -1;
 
-        startSession();
+        // 測定（セッション）は、キャリブレーションが終わってから始める
+        session = null;
+        pendingSession = true;
 
         button.textContent = "検知停止";
         button.disabled = false;
@@ -1853,7 +1855,14 @@ function cameraErrorMessage(error) {
 function stopDetection() {
 
     detecting = false;
+
+    // キャリブレーションの途中で止めたとき
+    if (calibrating) {
+        if (calibrationStage === "intro") closeModal();
+        try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    }
     calibrating = false;
+    pendingSession = false;
 
     clearInterval(autoStopTimer);
     $("timeLeft").textContent = "";
@@ -2031,62 +2040,209 @@ function detectFrame() {
 // キャリブレーション
 // ============================
 
+const CAL_MAX_TRIES = 3;          // 1つの段階をやり直す最大の回数
+const CHECK_TIME = 5000;          // 確認：もう一度目を閉じてもらう時間（ms）
+const CHECK_SKIP = 2000;          // そのうち、案内を聞いて目を閉じるまでの時間は使わない（ms）
+const CHECK_PASS = 0.7;           // 確認：この割合以上のフレームで「閉じている」と判定できれば合格
+let calTries = 0;                 // 今の段階のやり直し回数
+let calCheck = "";                // 確認の結果（閉じていると判定できたフレームの割合）
+let pendingSession = false;       // キャリブレーションが終わったら測定（セッション）を始める
+
+const CAL_GUIDE = {
+    eyes: "両目を開けて、正面を見てください",
+    closed: "目を閉じてください。音が鳴ったら、目を開けてください",
+    check: "確認です。もう一度、目を閉じてください。音が鳴ったら、目を開けてください",
+    mouth: "目を開けて、口を大きく、あー、と開けてください"
+};
+
+const CAL_TITLE = {
+    eyes: "キャリブレーション① 両目を開けて正面を見てください",
+    closed: "キャリブレーション② 目を閉じてください（音が鳴ったら開ける）",
+    check: "キャリブレーション③ 確認：もう一度目を閉じてください（音が鳴ったら開ける）",
+    mouth: "キャリブレーション④ 口を大きく「あー」と開けてください"
+};
+
+const CAL_LENGTH = { eyes: CALIBRATION_TIME, closed: CLOSED_CAL_TIME, check: CHECK_TIME, mouth: MOUTH_CAL_TIME };
+
+// 音声で読み上げる（目を閉じていても分かるように）
+function say(text) {
+    try {
+        if (!window.speechSynthesis || settings.volume <= 0) return;
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "ja-JP";
+        u.volume = Math.min(1, settings.volume / 100);
+        speechSynthesis.speak(u);
+    } catch (e) {
+        console.warn(e);
+    }
+}
+
 function startCalibration() {
 
     resetState();
 
     calibrating = true;
     calibrationStart = null;
-    calibrationStage = "eyes";
-    samples = { right: [], left: [], closedRight: [], closedLeft: [], mouth: [] };
+    calibrationStage = "intro";
+    calTries = 0;
+    calCheck = "";
+    samples = { right: [], left: [], closedRight: [], closedLeft: [], check: [], mouth: [] };
 
-    statusEl.textContent = "顔を検出しています...";
+    statusEl.textContent = "キャリブレーションの説明を読んで「始める」を押してください";
+
+    openModal(
+        '<h2>はじめにキャリブレーション（約20秒）</h2>' +
+        '<p>あなたの目と口の大きさを測り、判定をあなたに合わせます。音声で案内するので、それに合わせてください。</p>' +
+        '<ol>' +
+        '<li>両目を開けて、正面を見る（3秒）</li>' +
+        '<li>目を閉じる。音が鳴ったら目を開ける（5秒）</li>' +
+        '<li>確認のため、もう一度目を閉じる。音が鳴ったら目を開ける（5秒）</li>' +
+        '<li>口を大きく「あー」と開ける（4秒）</li>' +
+        '</ol>' +
+        '<p>うまく測れなかったときは、その段階をもう一度行います。顔が画面に映るようにしてから始めてください。</p>' +
+        '<div class="modal-buttons"><button onclick="beginCalibration()">始める</button></div>'
+    );
 
 }
 
+function beginCalibration() {
+    closeModal();
+    calTries = 0;
+    enterCalStage("eyes");
+}
 
-function finishCalibration() {
+// 次の段階へ（retry にやり直しの理由を入れると、その段階をもう一度行う）
+function enterCalStage(stage, retry) {
 
-    calibrating = false;
+    calibrationStage = stage;
+    calibrationStart = null;
 
-    if (samples.right.length >= 10) {
+    if (stage === "eyes") { samples.right = []; samples.left = []; }
+    if (stage === "closed") { samples.closedRight = []; samples.closedLeft = []; }
+    if (stage === "check") { samples.check = []; }
+    if (stage === "mouth") { samples.mouth = []; }
+
+    chime(523, 659);
+    say((retry ? retry + "。もう一度行います。" : "") + CAL_GUIDE[stage]);
+    if (retry) addLog("キャリブレーション：" + retry + "（やり直し " + calTries + "回目）");
+
+}
+
+// 1つの段階の時間が終わったときの判定
+function judgeCalStage() {
+
+    const next = (stage) => { calTries = 0; enterCalStage(stage); };
+    const retry = (reason) => {
+        calTries++;
+        enterCalStage(calibrationStage, reason);
+    };
+    const canRetry = calTries < CAL_MAX_TRIES - 1;
+
+    if (calibrationStage === "eyes") {
+
+        if (samples.right.length < 10) {
+            if (canRetry) return retry("顔がうまく映っていませんでした");
+            openRight = null;
+            openLeft = null;
+            return next("mouth");   // 目の基準が測れないので、目の段階は飛ばす
+        }
 
         // 中央値を基準にする（まばたきや一瞬の動きの影響を受けにくい）
         openRight = median(samples.right);
         openLeft = median(samples.left);
-
-    } else {
-
-        openRight = null;
-        openLeft = null;
-
+        return next("closed");
     }
 
-    // 閉眼時の目の大きさ（中央値）。開眼時の70%以上ある＝閉じられていないときは使わない
-    closedRight = null;
-    closedLeft = null;
-    if (openRight && samples.closedRight.length >= 10) {
-        const cr = median(samples.closedRight);
-        const cl = median(samples.closedLeft);
-        if (cr < openRight * 0.7 && cl < openLeft * 0.7) {
-            closedRight = cr;
-            closedLeft = cl;
+    if (calibrationStage === "closed") {
+
+        const ok = samples.closedRight.length >= 10 &&
+            median(samples.closedRight) < openRight * 0.7 &&
+            median(samples.closedLeft) < openLeft * 0.7;
+
+        if (ok) {
+            closedRight = median(samples.closedRight);
+            closedLeft = median(samples.closedLeft);
+            return next("check");
         }
+
+        if (canRetry) return retry("目が閉じられていませんでした");
+
+        // 何度やっても測れないときは、開眼時だけを基準にする
+        closedRight = null;
+        closedLeft = null;
+        calCheck = "閉眼測定できず";
+        return next("mouth");
     }
 
-    // 口：開けてもらった間の上位10%の値を最大の開きとする（一瞬の外れ値を避ける）
-    if (samples.mouth && samples.mouth.length >= 10) {
-        const sorted = [...samples.mouth].sort((a, b) => a - b);
-        const top = sorted[Math.floor(sorted.length * 0.9)];
-        // 大きく開けられていない（あくびのしきい値より小さい）ときは使わない
-        mouthMax = top >= 0.3 ? top : null;
-    } else {
-        mouthMax = null;
+    if (calibrationStage === "check") {
+
+        const ratio = samples.check.length > 0
+            ? samples.check.filter(c => c).length / samples.check.length
+            : 0;
+
+        if (samples.check.length >= 10 && ratio >= CHECK_PASS) {
+            calCheck = Math.round(ratio * 100) + "%";
+            return next("mouth");
+        }
+
+        if (canRetry) {
+            // 閉眼の基準を測り直してから、もう一度確認する
+            calTries++;
+            closedRight = null;
+            closedLeft = null;
+            calibrationStage = "closed";
+            return enterCalStage("closed", "目を閉じたことをうまく判定できませんでした");
+        }
+
+        calCheck = "不合格 " + Math.round(ratio * 100) + "%";
+        return next("mouth");
     }
 
+    if (calibrationStage === "mouth") {
+
+        // 開けてもらった間の上位10%の値を最大の開きとする（一瞬の外れ値を避ける）
+        let top = 0;
+        if (samples.mouth.length >= 10) {
+            const sorted = [...samples.mouth].sort((a, b) => a - b);
+            top = sorted[Math.floor(sorted.length * 0.9)];
+        }
+
+        if (top >= 0.3) {
+            mouthMax = top;
+            return finishCalibration();
+        }
+
+        if (canRetry) return retry("口がしっかり開いていませんでした");
+
+        mouthMax = null;   // 決まった値（DEFAULT_YAWN_MAR）を使う
+        return finishCalibration();
+    }
+}
+
+function finishCalibration() {
+
+    calibrating = false;
+    calibrationStage = "done";
+    calTries = 0;
     lastFaceSeen = Date.now();
 
-    addLog("キャリブレーション完了" + (closedRight === null ? "（閉眼の基準が測れなかったため、開眼時を基準にします）" : ""));
+    const eyeOk = closedRight !== null && /^\d+%$/.test(calCheck);
+    const mouthOk = mouthMax !== null;
+
+    addLog("キャリブレーション完了（目：" + (eyeOk ? "OK・確認 " + calCheck : "×・" + (calCheck || "測定できず")) +
+        "／口：" + (mouthOk ? "OK" : "×") + "）");
+
+    chime(784, 1047);
+    say(eyeOk && mouthOk
+        ? "キャリブレーションが終わりました。測定を始めます"
+        : "キャリブレーションが終わりました。一部うまく測れませんでしたが、測定を始めます");
+
+    // 最初のキャリブレーションが終わったときに測定を始める（自動終了の時間もここから数える）
+    if (pendingSession) {
+        pendingSession = false;
+        startSession();
+    }
 
 }
 
@@ -2176,62 +2332,42 @@ function onResults(faceResult, handResult, now) {
 
     if (calibrating) {
 
+        // 説明画面で「始める」を押すまでは測らない
+        if (calibrationStage === "intro") {
+            statusEl.textContent = "キャリブレーションの説明を読んで「始める」を押してください";
+            return;
+        }
+
         if (calibrationStart === null) {
             calibrationStart = now;
         }
 
-        if (calibrationStage === "eyes") {
+        const elapsed = now - calibrationStart;
 
-            // 1段階目：両目を開けて正面を見る（開眼時の目の大きさを測る）
+        if (calibrationStage === "eyes") {
             samples.right.push(rightEAR);
             samples.left.push(leftEAR);
+        } else if (calibrationStage === "closed" && elapsed >= CLOSED_CAL_SKIP) {
+            samples.closedRight.push(rightEAR);
+            samples.closedLeft.push(leftEAR);
+        } else if (calibrationStage === "check" && elapsed >= CHECK_SKIP) {
+            // 今測った基準で、両目とも「80%以上閉じている」と判定できるか
+            samples.check.push(
+                eyeOpenness(rightEAR, "right") <= settings.sensitivity &&
+                eyeOpenness(leftEAR, "left") <= settings.sensitivity
+            );
+        } else if (calibrationStage === "mouth") {
+            samples.mouth.push(mar);
+        }
 
-            const remain = Math.ceil((CALIBRATION_TIME - (now - calibrationStart)) / 1000);
+        const remain = Math.ceil((CAL_LENGTH[calibrationStage] - elapsed) / 1000);
 
-            statusEl.textContent =
-                "キャリブレーション① 両目を開けて正面を見てください（残り" +
-                Math.max(remain, 0) + "秒）";
+        statusEl.textContent =
+            CAL_TITLE[calibrationStage] + "（残り" + Math.max(remain, 0) + "秒）" +
+            (calTries > 0 ? "　※やり直し" + calTries + "回目" : "");
 
-            if (now - calibrationStart >= CALIBRATION_TIME) {
-                calibrationStage = "closed";
-                calibrationStart = now;
-                chime(523, 659);
-            }
-
-        } else if (calibrationStage === "closed") {
-
-            // 2段階目：目を閉じる（閉眼時の目の大きさを測る）
-            if (now - calibrationStart >= CLOSED_CAL_SKIP) {
-                samples.closedRight.push(rightEAR);
-                samples.closedLeft.push(leftEAR);
-            }
-
-            const remain = Math.ceil((CLOSED_CAL_TIME - (now - calibrationStart)) / 1000);
-
-            statusEl.textContent =
-                "キャリブレーション② 目を閉じてください。音が鳴ったら目を開けてください（残り" +
-                Math.max(remain, 0) + "秒）";
-
-            if (now - calibrationStart >= CLOSED_CAL_TIME) {
-                calibrationStage = "mouth";
-                calibrationStart = now;
-                chime(523, 659);
-            }
-
-        } else {
-
-            // 2段階目：口を大きく開ける（その人の最大の口の開きを測る）
-            samples.mouth.push(calculateMAR(face));
-
-            const remain = Math.ceil((MOUTH_CAL_TIME - (now - calibrationStart)) / 1000);
-
-            statusEl.textContent =
-                "キャリブレーション③ 口を大きく「あー」と開けてください（残り" +
-                Math.max(remain, 0) + "秒）";
-
-            if (now - calibrationStart >= MOUTH_CAL_TIME) {
-                finishCalibration();
-            }
+        if (elapsed >= CAL_LENGTH[calibrationStage]) {
+            judgeCalStage();
         }
 
         return;
@@ -3879,7 +4015,8 @@ function buildPayload(s, length, drowsy, yawn, avg) {
         },
         settings: {
             eyeCal: [openRight, openLeft, closedRight, closedLeft]
-                .map(v => v === null ? "" : Math.round(v * 1000) / 1000).join("/"),
+                .map(v => v === null ? "" : Math.round(v * 1000) / 1000).join("/") + "/" + calCheck +
+                "/口" + (mouthMax === null ? "" : Math.round(mouthMax * 100) / 100),
             closedTime: settings.closedTime,
             sensitivity: settings.sensitivity,
             yawnOpen: settings.yawnOpen,
